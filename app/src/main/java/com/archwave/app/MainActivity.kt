@@ -1,17 +1,16 @@
 
 package com.archwave.app
 
-import android.os.Bundle
+import android.Manifest
 import android.content.Context
 import android.content.Intent
-import android.Manifest
 import android.content.pm.PackageManager
 import android.media.projection.MediaProjectionManager
+import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
@@ -20,6 +19,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -28,20 +28,34 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import com.archwave.app.audio.AudioCaptureService
 import com.archwave.app.ui.theme.ArchWaveTheme
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.sin
 
 private val Accent = Color(0xFF8FA8FF)
+private val VisualizerWhite = Color(0xFFE8EAF0)
+private val DarkBackground = Color(0xFF090A0C)
+private val LightBackground = Color(0xFFF0F1F6)
+
+enum class VisualizerMode(val title: String, val description: String) {
+    DOTS("Dot Matrix", "Minimal dot-based visualization"),
+    WAVE("Waveform", "Smooth audio waveform"),
+    SPECTRUM("Spectrum", "Frequency level bars"),
+    CIRCULAR("Circular", "Radial audio visualization")
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -66,6 +80,7 @@ fun ArchWaveScreen() {
     var sensitivity by remember { mutableFloatStateOf(100f) }
     var animationEnabled by remember { mutableStateOf(true) }
     var lightTheme by remember { mutableStateOf(false) }
+    var visualizerMode by remember { mutableStateOf(VisualizerMode.DOTS) }
 
     val themeTransition = tween<Color>(
         durationMillis = 650,
@@ -73,7 +88,7 @@ fun ArchWaveScreen() {
     )
 
     val background by animateColorAsState(
-        targetValue = if (lightTheme) Color(0xFFF0F1F6) else Color(0xFF090A0C),
+        targetValue = if (lightTheme) LightBackground else DarkBackground,
         animationSpec = themeTransition,
         label = "screen_background"
     )
@@ -188,7 +203,7 @@ fun ArchWaveScreen() {
 
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(50))
+                        .clip(CircleShape)
                         .background(card)
                         .padding(horizontal = 13.dp, vertical = 9.dp)
                 ) {
@@ -203,6 +218,7 @@ fun ArchWaveScreen() {
                     .weight(1f)
                     .fillMaxWidth()
             ) {
+                // Переход между вкладками оставлен без изменений.
                 Crossfade(
                     targetState = selectedTab,
                     label = "screen_transition"
@@ -214,6 +230,7 @@ fun ArchWaveScreen() {
                             treble = treble,
                             sensitivity = sensitivity,
                             animationEnabled = animationEnabled,
+                            visualizerMode = visualizerMode,
                             captureActive = captureActive,
                             captureMessage = captureMessage,
                             permissionGranted = permissionGranted,
@@ -252,7 +269,7 @@ fun ArchWaveScreen() {
                                 searching = true
                                 message = "SCANNING LOCAL NETWORK"
                                 scope.launch {
-                                    delay(2000)
+                                    kotlinx.coroutines.delay(2000)
                                     searching = false
                                     message = "NO DESKTOP FOUND"
                                 }
@@ -266,6 +283,8 @@ fun ArchWaveScreen() {
                             onAnimationChange = { animationEnabled = it },
                             lightTheme = lightTheme,
                             onThemeChange = { lightTheme = it },
+                            visualizerMode = visualizerMode,
+                            onVisualizerModeChange = { visualizerMode = it },
                             white = white,
                             gray = gray,
                             card = card
@@ -282,87 +301,84 @@ fun ArchWaveScreen() {
 
             Spacer(Modifier.height(12.dp))
 
-            // ПЛАВНО ДВИГАЮЩИЙСЯ ИНДИКАТОР НАВИГАЦИИ
-            BoxWithConstraints(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .shadow(
-                        elevation = 12.dp,
-                        shape = RoundedCornerShape(22.dp),
-                        ambientColor = Accent.copy(alpha = 0.08f),
-                        spotColor = Accent.copy(alpha = 0.08f)
-                    )
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(card)
-                    .padding(6.dp)
-            ) {
-                val navItemWidth = (maxWidth - 8.dp) / 3
-
-                val selectedIndex = when (selectedTab) {
-                    "HOME" -> 0
-                    "DEVICES" -> 1
-                    else -> 2
-                }
-
-                val indicatorOffset by animateDpAsState(
-                    targetValue = (navItemWidth + 4.dp) * selectedIndex,
-                    animationSpec = spring(
-                        dampingRatio = 0.82f,
-                        stiffness = 420f
-                    ),
-                    label = "navigation_indicator"
-                )
-
-                Box(
-                    modifier = Modifier
-                        .offset(x = indicatorOffset)
-                        .width(navItemWidth)
-                        .height(56.dp)
-                        .clip(RoundedCornerShape(17.dp))
-                        .background(Accent.copy(alpha = 0.16f))
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    NavItem(
-                        label = "HOME",
-                        icon = "⌂",
-                        selected = selectedTab == "HOME",
-                        white = white,
-                        gray = gray,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        selectedTab = "HOME"
-                    }
-
-                    NavItem(
-                        label = "DEVICES",
-                        icon = "▣",
-                        selected = selectedTab == "DEVICES",
-                        white = white,
-                        gray = gray,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        selectedTab = "DEVICES"
-                    }
-
-                    NavItem(
-                        label = "SETTINGS",
-                        icon = "⚙",
-                        selected = selectedTab == "SETTINGS",
-                        white = white,
-                        gray = gray,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        selectedTab = "SETTINGS"
-                    }
-                }
-            }
+            NavigationBar(
+                selectedTab = selectedTab,
+                onTabSelected = { selectedTab = it },
+                card = card,
+                white = white,
+                gray = gray
+            )
 
             Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
+@Composable
+private fun NavigationBar(
+    selectedTab: String,
+    onTabSelected: (String) -> Unit,
+    card: Color,
+    white: Color,
+    gray: Color
+) {
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(
+                elevation = 8.dp,
+                shape = RoundedCornerShape(22.dp),
+                ambientColor = Accent.copy(alpha = 0.06f),
+                spotColor = Accent.copy(alpha = 0.06f)
+            )
+            .clip(RoundedCornerShape(22.dp))
+            .background(card)
+            .padding(6.dp)
+    ) {
+        val itemWidth = (maxWidth - 8.dp) / 3
+        val selectedIndex = when (selectedTab) {
+            "HOME" -> 0
+            "DEVICES" -> 1
+            else -> 2
+        }
+
+        val indicatorOffset by animateDpAsState(
+            targetValue = (itemWidth + 4.dp) * selectedIndex,
+            animationSpec = spring(
+                dampingRatio = 0.86f,
+                stiffness = 350f
+            ),
+            label = "navigation_indicator"
+        )
+
+        Box(
+            modifier = Modifier
+                .offset(x = indicatorOffset)
+                .width(itemWidth)
+                .height(56.dp)
+                .clip(RoundedCornerShape(17.dp))
+                .background(Accent.copy(alpha = 0.13f))
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            NavItem(
+                "HOME", "⌂", selectedTab == "HOME",
+                white, gray, Modifier.weight(1f)
+            ) { onTabSelected("HOME") }
+
+            NavItem(
+                "DEVICES", "▣", selectedTab == "DEVICES",
+                white, gray, Modifier.weight(1f)
+            ) { onTabSelected("DEVICES") }
+
+            NavItem(
+                "SETTINGS", "⚙", selectedTab == "SETTINGS",
+                white, gray, Modifier.weight(1f)
+            ) { onTabSelected("SETTINGS") }
         }
     }
 }
@@ -374,6 +390,7 @@ fun HomeScreen(
     treble: Float,
     sensitivity: Float,
     animationEnabled: Boolean,
+    visualizerMode: VisualizerMode,
     captureActive: Boolean,
     captureMessage: String,
     permissionGranted: Boolean,
@@ -412,14 +429,16 @@ fun HomeScreen(
             fontSize = 14.sp
         )
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(18.dp))
 
+        // Основная область визуализатора.
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(155.dp)
+                .height(190.dp)
                 .clip(RoundedCornerShape(26.dp))
-                .background(card),
+                .background(card)
+                .padding(horizontal = 12.dp, vertical = 14.dp),
             contentAlignment = Alignment.Center
         ) {
             AudioWave(
@@ -427,9 +446,19 @@ fun HomeScreen(
                 mid = mid,
                 treble = treble,
                 sensitivity = sensitivity,
-                animationEnabled = animationEnabled
+                animationEnabled = animationEnabled,
+                mode = visualizerMode
             )
         }
+
+        Spacer(Modifier.height(8.dp))
+
+        Text(
+            visualizerMode.title.uppercase(),
+            color = gray,
+            fontSize = 9.sp,
+            letterSpacing = 1.8.sp
+        )
 
         Spacer(Modifier.height(16.dp))
 
@@ -452,11 +481,10 @@ fun HomeScreen(
         ) {
             Box(
                 modifier = Modifier
-                    .size(10.dp)
-                    .clip(RoundedCornerShape(50))
+                    .size(9.dp)
+                    .clip(CircleShape)
                     .background(
-                        if (searching) Color(0xFFD6D6D6)
-                        else Color(0xFF656970)
+                        if (searching) Accent else Color(0xFF656970)
                     )
             )
 
@@ -485,63 +513,65 @@ fun HomeScreen(
             letterSpacing = 1.sp
         )
 
-        Spacer(Modifier.height(17.dp))
+        Spacer(Modifier.height(15.dp))
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(68.dp)
-                .shadow(
-                    10.dp,
-                    RoundedCornerShape(20.dp),
-                    ambientColor = Accent.copy(alpha = 0.18f),
-                    spotColor = Accent.copy(alpha = 0.18f)
-                )
-                .clip(RoundedCornerShape(20.dp))
-                .background(
-                    if (captureActive) Color(0xFF354A3B)
-                    else Color(0xFF252D40)
-                )
-                .clickable { onCaptureClick() },
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                when {
-                    captureActive -> "STOP AUDIO CAPTURE"
-                    permissionGranted -> "START AUDIO CAPTURE"
-                    else -> "GRANT AUDIO PERMISSION"
-                },
-                color = Color.White,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.3.sp
-            )
-        }
-
-        Spacer(Modifier.height(16.dp))
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(68.dp)
-                .shadow(7.dp, RoundedCornerShape(20.dp))
-                .clip(RoundedCornerShape(20.dp))
-                .background(Color(0xFFE8EAF0))
-                .clickable(enabled = !searching) {
-                    onSearchClick()
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                if (searching) "SEARCHING..." else "CONNECT TO DESKTOP",
-                color = Color(0xFF090A0C),
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.3.sp
-            )
-        }
+        ActionButton(
+            text = when {
+                captureActive -> "STOP AUDIO CAPTURE"
+                permissionGranted -> "START AUDIO CAPTURE"
+                else -> "GRANT AUDIO PERMISSION"
+            },
+            background = if (captureActive) {
+                Color(0xFF354A3B)
+            } else {
+                Color(0xFF252D40)
+            },
+            onClick = onCaptureClick
+        )
 
         Spacer(Modifier.height(12.dp))
+
+        ActionButton(
+            text = if (searching) "SEARCHING..." else "CONNECT TO DESKTOP",
+            background = Color(0xFFE8EAF0),
+            textColor = Color(0xFF090A0C),
+            enabled = !searching,
+            onClick = onSearchClick
+        )
+
+        Spacer(Modifier.height(12.dp))
+    }
+}
+
+@Composable
+private fun ActionButton(
+    text: String,
+    background: Color,
+    textColor: Color = Color.White,
+    enabled: Boolean = true,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(64.dp)
+            .shadow(
+                5.dp,
+                RoundedCornerShape(19.dp),
+                ambientColor = background.copy(alpha = 0.12f)
+            )
+            .clip(RoundedCornerShape(19.dp))
+            .background(background)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text,
+            color = textColor,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.1.sp
+        )
     }
 }
 
@@ -553,6 +583,8 @@ fun SettingsScreen(
     onAnimationChange: (Boolean) -> Unit,
     lightTheme: Boolean,
     onThemeChange: (Boolean) -> Unit,
+    visualizerMode: VisualizerMode,
+    onVisualizerModeChange: (VisualizerMode) -> Unit,
     white: Color,
     gray: Color,
     card: Color
@@ -576,7 +608,7 @@ fun SettingsScreen(
             fontSize = 13.sp
         )
 
-        Spacer(Modifier.height(25.dp))
+        Spacer(Modifier.height(24.dp))
 
         SettingsSectionTitle("VISUALIZER", gray)
 
@@ -585,10 +617,45 @@ fun SettingsScreen(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(20.dp))
                 .background(card)
-                .padding(18.dp)
+                .padding(17.dp)
         ) {
+            Text(
+                "Visualization system",
+                color = white,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium
+            )
+
+            Spacer(Modifier.height(4.dp))
+
+            Text(
+                "Choose how your music is displayed.",
+                color = gray,
+                fontSize = 11.sp
+            )
+
+            Spacer(Modifier.height(14.dp))
+
+            VisualizerMode.values().forEach { mode ->
+                ModeOption(
+                    mode = mode,
+                    selected = visualizerMode == mode,
+                    white = white,
+                    gray = gray,
+                    onClick = { onVisualizerModeChange(mode) }
+                )
+
+                if (mode != VisualizerMode.values().last()) {
+                    Spacer(Modifier.height(7.dp))
+                }
+            }
+
+            Spacer(Modifier.height(19.dp))
+            Divider(color = gray.copy(alpha = 0.15f))
+            Spacer(Modifier.height(16.dp))
+
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
+                Column(Modifier.weight(1f)) {
                     Text(
                         "Sensitivity",
                         color = white,
@@ -615,7 +682,6 @@ fun SettingsScreen(
                 value = sensitivity,
                 onValueChange = onSensitivityChange,
                 valueRange = 0f..100f,
-                steps = 99,
                 colors = SliderDefaults.colors(
                     thumbColor = Accent,
                     activeTrackColor = Accent,
@@ -644,16 +710,16 @@ fun SettingsScreen(
                 .padding(18.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Column(Modifier.weight(1f)) {
                 Text(
-                    "Background animation",
+                    "Visualizer animation",
                     color = white,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Medium
                 )
 
                 Text(
-                    "Animate the visualizer waves",
+                    "Enable animated movement",
                     color = gray,
                     fontSize = 11.sp
                 )
@@ -697,7 +763,7 @@ fun SettingsScreen(
                     title = "DARK",
                     subtitle = "Midnight",
                     selected = !lightTheme,
-                    preview = Color(0xFF090A0C),
+                    preview = DarkBackground,
                     white = white,
                     modifier = Modifier.weight(1f)
                 ) {
@@ -708,7 +774,7 @@ fun SettingsScreen(
                     title = "LIGHT",
                     subtitle = "Daylight",
                     selected = lightTheme,
-                    preview = Color(0xFFF0F1F6),
+                    preview = LightBackground,
                     white = white,
                     modifier = Modifier.weight(1f)
                 ) {
@@ -758,6 +824,73 @@ fun SettingsScreen(
 }
 
 @Composable
+private fun ModeOption(
+    mode: VisualizerMode,
+    selected: Boolean,
+    white: Color,
+    gray: Color,
+    onClick: () -> Unit
+) {
+    val background by animateColorAsState(
+        targetValue = if (selected) Accent.copy(alpha = 0.12f) else Color.Transparent,
+        animationSpec = tween(220),
+        label = "mode_background"
+    )
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(13.dp))
+            .background(background)
+            .border(
+                width = 1.dp,
+                color = if (selected) Accent.copy(alpha = 0.65f)
+                else gray.copy(alpha = 0.13f),
+                shape = RoundedCornerShape(13.dp)
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                mode.title,
+                color = white,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium
+            )
+
+            Text(
+                mode.description,
+                color = gray,
+                fontSize = 10.sp
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .size(19.dp)
+                .clip(CircleShape)
+                .border(
+                    1.5.dp,
+                    if (selected) Accent else gray.copy(alpha = 0.5f),
+                    CircleShape
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            if (selected) {
+                Box(
+                    Modifier
+                        .size(9.dp)
+                        .clip(CircleShape)
+                        .background(Accent)
+                )
+            }
+        }
+    }
+}
+
+@Composable
 fun ThemeCard(
     title: String,
     subtitle: String,
@@ -768,99 +901,61 @@ fun ThemeCard(
     onClick: () -> Unit
 ) {
     val selectionColor by animateColorAsState(
-        targetValue = if (selected) Accent.copy(alpha = 0.13f) else Color.Transparent,
-        animationSpec = tween(350, easing = FastOutSlowInEasing),
+        targetValue = if (selected) Accent.copy(alpha = 0.12f)
+        else Color.Transparent,
+        animationSpec = tween(260),
         label = "theme_selection"
     )
 
     val borderColor by animateColorAsState(
         targetValue = if (selected) Accent else white.copy(alpha = 0.12f),
-        animationSpec = tween(350, easing = FastOutSlowInEasing),
+        animationSpec = tween(260),
         label = "theme_border"
-    )
-
-    val borderWidth by animateDpAsState(
-        targetValue = if (selected) 1.7.dp else 1.dp,
-        animationSpec = tween(350, easing = FastOutSlowInEasing),
-        label = "theme_border_width"
     )
 
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
             .background(selectionColor)
-            .border(
-                borderWidth,
-                borderColor,
-                RoundedCornerShape(16.dp)
-            )
-            .clickable { onClick() }
+            .border(1.dp, borderColor, RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
             .padding(10.dp)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(70.dp)
+                .height(65.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .background(preview)
-                .border(
-                    1.dp,
-                    white.copy(alpha = 0.1f),
-                    RoundedCornerShape(10.dp)
-                ),
+                .background(preview),
             contentAlignment = Alignment.Center
         ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                AnimatedContent(
-                    targetState = selected,
-                    transitionSpec = {
-                        (fadeIn(tween(260)) + scaleIn(initialScale = 0.72f)) togetherWith
-                                (fadeOut(tween(180)) + scaleOut(targetScale = 0.82f))
+            // Существующая смена символа сохранена.
+            AnimatedContent(
+                targetState = selected,
+                transitionSpec = {
+                    (fadeIn(tween(260)) + scaleIn(initialScale = 0.9f)) togetherWith
+                            (fadeOut(tween(180)) + scaleOut(targetScale = 0.9f))
+                },
+                label = "theme_symbol"
+            ) { isSelected ->
+                Text(
+                    text = when {
+                        isSelected && title == "DARK" -> "☾"
+                        isSelected && title == "LIGHT" -> "☀"
+                        title == "DARK" -> "◐"
+                        else -> "☼"
                     },
-                    label = "theme_symbol"
-                ) { isSelected ->
-                    Text(
-                        text = when {
-                            isSelected && title == "DARK" -> "☾"
-                            isSelected && title == "LIGHT" -> "☀"
-                            title == "DARK" -> "◐"
-                            else -> "☼"
-                        },
-                        color = if (title == "DARK") Color.White
-                        else Color(0xFF252D40),
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-
-                Box(
-                    Modifier
-                        .width(44.dp)
-                        .height(5.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(
-                            if (title == "DARK") Color.White.copy(alpha = 0.85f)
-                            else Color(0xFF252D40).copy(alpha = 0.75f)
-                        )
-                )
-
-                Box(
-                    Modifier
-                        .width(28.dp)
-                        .height(4.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(Accent)
+                    color = if (title == "DARK") Color.White
+                    else Color(0xFF252D40),
+                    fontSize = 23.sp
                 )
             }
         }
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(9.dp))
 
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
+            Column(Modifier.weight(1f)) {
                 Text(
                     title,
                     color = white,
@@ -876,37 +971,15 @@ fun ThemeCard(
                 )
             }
 
-            Crossfade(
-                targetState = selected,
-                animationSpec = tween(250),
-                label = "theme_indicator"
-            ) { isSelected ->
-                if (isSelected) {
-                    Box(
-                        modifier = Modifier
-                            .size(21.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(Accent),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            "✓",
-                            color = Color.White,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                } else {
-                    Box(
-                        Modifier.size(21.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            if (title == "DARK") "☾" else "☀",
-                            color = white.copy(alpha = 0.55f),
-                            fontSize = 15.sp
-                        )
-                    }
+            if (selected) {
+                Box(
+                    modifier = Modifier
+                        .size(20.dp)
+                        .clip(CircleShape)
+                        .background(Accent),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("✓", color = Color.White, fontSize = 12.sp)
                 }
             }
         }
@@ -914,10 +987,7 @@ fun ThemeCard(
 }
 
 @Composable
-fun SettingsSectionTitle(
-    title: String,
-    gray: Color
-) {
+fun SettingsSectionTitle(title: String, gray: Color) {
     Text(
         title,
         color = gray,
@@ -925,7 +995,6 @@ fun SettingsSectionTitle(
         letterSpacing = 2.sp,
         fontWeight = FontWeight.Bold
     )
-
     Spacer(Modifier.height(9.dp))
 }
 
@@ -990,124 +1059,269 @@ fun AudioWave(
     mid: Float,
     treble: Float,
     sensitivity: Float,
-    animationEnabled: Boolean
+    animationEnabled: Boolean,
+    mode: VisualizerMode
 ) {
     val animatedBass by animateFloatAsState(
         targetValue = if (animationEnabled) bass else 0f,
         animationSpec = spring(
-            dampingRatio = 0.72f,
-            stiffness = 180f
+            dampingRatio = 0.82f,
+            stiffness = 240f
         ),
-        label = "bass"
+        label = "bass_level"
     )
 
     val animatedMid by animateFloatAsState(
         targetValue = if (animationEnabled) mid else 0f,
         animationSpec = spring(
-            dampingRatio = 0.72f,
-            stiffness = 180f
+            dampingRatio = 0.82f,
+            stiffness = 240f
         ),
-        label = "mid"
+        label = "mid_level"
     )
 
     val animatedTreble by animateFloatAsState(
         targetValue = if (animationEnabled) treble else 0f,
         animationSpec = spring(
-            dampingRatio = 0.72f,
-            stiffness = 180f
+            dampingRatio = 0.82f,
+            stiffness = 240f
         ),
-        label = "treble"
+        label = "treble_level"
     )
 
-    val phase = remember { Animatable(0f) }
+    val phaseAnimation = rememberInfiniteTransition(label = "visualizer_motion")
 
-    LaunchedEffect(animationEnabled) {
-        if (animationEnabled) {
-            while (true) {
-                phase.animateTo(
-                    targetValue = (2 * Math.PI).toFloat(),
-                    animationSpec = tween(
-                        durationMillis = 2400,
-                        easing = LinearEasing
-                    )
-                )
+    val animatedPhase by phaseAnimation.animateFloat(
+        initialValue = 0f,
+        targetValue = (2f * PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(
+                durationMillis = 3200,
+                easing = LinearEasing
+            ),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "visualizer_phase"
+    )
 
-                phase.snapTo(0f)
-            }
-        } else {
-            phase.animateTo(
-                targetValue = 0f,
-                animationSpec = tween(
-                    durationMillis = 420,
-                    easing = FastOutSlowInEasing
-                )
-            )
-        }
-    }
+    val phase = if (animationEnabled) animatedPhase else 0f
 
     Canvas(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(125.dp)
-            .padding(horizontal = 18.dp)
+        modifier = Modifier.fillMaxSize()
     ) {
-        val count = 55
-        val gap = size.width / count
-        val center = size.height / 2
-        val sensitivityFactor = sensitivity / 100f
+        val width = size.width
+        val height = size.height
+        val centerY = height / 2f
+        val centerX = width / 2f
+        val factor = (sensitivity / 100f) * 1.8f
 
-        for (i in 0 until count) {
-            val position = i.toFloat() / (count - 1)
+        val b = (animatedBass * factor).coerceIn(0f, 1.5f)
+        val m = (animatedMid * factor).coerceIn(0f, 1.5f)
+        val t = (animatedTreble * factor).coerceIn(0f, 1.5f)
 
-            val envelope = sin(
-                position * Math.PI
-            ).toFloat().coerceAtLeast(0f)
+        when (mode) {
+            VisualizerMode.DOTS -> {
+                val columns = 27
+                val rows = 9
+                val spacingX = width / (columns + 1)
+                val spacingY = height / (rows + 1)
+                val maxRadius = 2.6f
 
-            val level = when {
-                position < 0.33f -> animatedBass
-                position < 0.66f -> animatedMid
-                else -> animatedTreble
+                for (xIndex in 0 until columns) {
+                    val xPosition = xIndex.toFloat() / (columns - 1)
+                    val band = when {
+                        xPosition < 0.33f -> b
+                        xPosition < 0.66f -> m
+                        else -> t
+                    }
+
+                    for (yIndex in 0 until rows) {
+                        val yPosition = yIndex.toFloat() / (rows - 1)
+                        val distance = abs(yPosition - 0.5f) * 2f
+
+                        val envelope = (1f - distance).coerceAtLeast(0f)
+                        val movement = if (animationEnabled) {
+                            (sin(xIndex * 0.42f + phase) * 0.5f + 0.5f)
+                        } else {
+                            0.25f
+                        }
+
+                        val response = (band * envelope * movement).coerceIn(0f, 1f)
+                        val radius = maxRadius + response * 3.2f
+                        val alpha = 0.22f + response * 0.78f
+
+                        drawCircle(
+                            color = if (response > 0.55f) Accent.copy(alpha = alpha)
+                            else VisualizerWhite.copy(alpha = alpha),
+                            radius = radius,
+                            center = Offset(
+                                spacingX * (xIndex + 1),
+                                spacingY * (yIndex + 1)
+                            )
+                        )
+                    }
+                }
             }
 
-            val wave1 = if (animationEnabled) {
-                sin(i * 0.32f + phase.value)
-            } else {
-                sin(i * 0.32f)
+            VisualizerMode.WAVE -> {
+                val path = Path()
+                val points = 100
+
+                for (i in 0..points) {
+                    val x = width * i / points
+                    val position = i.toFloat() / points
+
+                    val band = when {
+                        position < 0.33f -> b
+                        position < 0.66f -> m
+                        else -> t
+                    }
+
+                    val envelope = sin(position * PI).toFloat()
+                    val movement = if (animationEnabled) {
+                        sin(position * 12f * PI.toFloat() + phase)
+                    } else {
+                        0f
+                    }
+
+                    val audioWave = sin(position * 7f * PI.toFloat() + phase * 0.35f)
+                    val displacement = (
+                            movement * 5f +
+                                    audioWave * band * 42f
+                            ) * envelope
+
+                    val y = centerY + displacement
+
+                    if (i == 0) path.moveTo(x, y)
+                    else path.lineTo(x, y)
+                }
+
+                drawPath(
+                    path = path,
+                    color = Accent.copy(alpha = 0.13f),
+                    style = Stroke(width = 10f, cap = StrokeCap.Round)
+                )
+
+                drawPath(
+                    path = path,
+                    color = VisualizerWhite,
+                    style = Stroke(width = 2.5f, cap = StrokeCap.Round)
+                )
             }
 
-            val wave2 = if (animationEnabled) {
-                sin(i * 0.16f - phase.value * 1.4f)
-            } else {
-                sin(i * 0.16f)
+            VisualizerMode.SPECTRUM -> {
+                val bars = 36
+                val gap = 4f
+                val barWidth = (width - gap * (bars - 1)) / bars
+
+                for (i in 0 until bars) {
+                    val position = i.toFloat() / (bars - 1)
+
+                    val band = when {
+                        position < 0.33f -> b
+                        position < 0.66f -> m
+                        else -> t
+                    }
+
+                    val shape = sin(position * PI).toFloat()
+                    val movement = if (animationEnabled) {
+                        (sin(i * 0.48f + phase) + 1f) * 0.5f
+                    } else {
+                        0.15f
+                    }
+
+                    val level = (
+                            5f + shape * (8f + band * 75f) * (0.35f + movement * 0.65f)
+                            ).coerceIn(5f, height * 0.47f)
+
+                    val x = i * (barWidth + gap)
+
+                    drawRoundRect(
+                        color = Accent.copy(alpha = 0.12f),
+                        topLeft = Offset(x, centerY - level - 3f),
+                        size = androidx.compose.ui.geometry.Size(
+                            barWidth,
+                            level * 2f + 6f
+                        ),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(5f)
+                    )
+
+                    drawRoundRect(
+                        color = VisualizerWhite.copy(
+                            alpha = 0.65f + band.coerceIn(0f, 0.35f)
+                        ),
+                        topLeft = Offset(x, centerY - level),
+                        size = androidx.compose.ui.geometry.Size(
+                            barWidth,
+                            level * 2f
+                        ),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(4f)
+                    )
+                }
             }
 
-            val combinedWave = abs(
-                wave1 * 0.65f + wave2 * 0.35f
-            )
+            VisualizerMode.CIRCULAR -> {
+                val radius = minOf(width, height) * 0.22f
+                val rays = 64
 
-            val height = (
-                    2.5f + envelope * combinedWave *
-                            (10f + level * sensitivityFactor * 105f)
-                    ).coerceAtLeast(2f)
+                drawCircle(
+                    color = Accent.copy(alpha = 0.12f),
+                    radius = radius,
+                    center = Offset(centerX, centerY),
+                    style = Stroke(width = 1.5f)
+                )
 
-            val x = i * gap + gap / 2
-            val stroke = (2.2f + level * 1.2f).dp.toPx()
+                drawCircle(
+                    color = VisualizerWhite.copy(alpha = 0.08f),
+                    radius = radius * 0.68f,
+                    center = Offset(centerX, centerY),
+                    style = Stroke(width = 1f)
+                )
 
-            drawLine(
-                color = Accent.copy(alpha = 0.12f),
-                start = Offset(x, center - height * 1.5f),
-                end = Offset(x, center + height * 1.5f),
-                strokeWidth = stroke * 3f,
-                cap = StrokeCap.Round
-            )
+                for (i in 0 until rays) {
+                    val angle = (i.toFloat() / rays * 2f * PI).toFloat()
+                    val position = i.toFloat() / rays
 
-            drawLine(
-                color = Color(0xFFE8EAF0),
-                start = Offset(x, center - height),
-                end = Offset(x, center + height),
-                strokeWidth = stroke,
-                cap = StrokeCap.Round
-            )
+                    val band = when {
+                        position < 0.33f -> b
+                        position < 0.66f -> m
+                        else -> t
+                    }
+
+                    val movement = if (animationEnabled) {
+                        (sin(angle * 4f + phase) + 1f) * 0.5f
+                    } else {
+                        0.1f
+                    }
+
+                    val length = 3f + band * 23f * (0.35f + movement * 0.65f)
+
+                    val start = Offset(
+                        centerX + cos(angle) * radius,
+                        centerY + sin(angle) * radius
+                    )
+
+                    val end = Offset(
+                        centerX + cos(angle) * (radius + length),
+                        centerY + sin(angle) * (radius + length)
+                    )
+
+                    drawLine(
+                        color = if (band > 0.5f) Accent
+                        else VisualizerWhite,
+                        start = start,
+                        end = end,
+                        strokeWidth = 2f,
+                        cap = StrokeCap.Round
+                    )
+                }
+
+                drawCircle(
+                    color = VisualizerWhite,
+                    radius = 3f,
+                    center = Offset(centerX, centerY)
+                )
+            }
         }
     }
 }
@@ -1125,8 +1339,7 @@ fun NavItem(
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(17.dp))
-            .background(Color.Transparent)
-            .clickable { onClick() }
+            .clickable(onClick = onClick)
             .padding(vertical = 9.dp, horizontal = 3.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -1143,8 +1356,7 @@ fun NavItem(
             label,
             color = if (selected) white else gray,
             fontSize = 9.sp,
-            fontWeight = if (selected) FontWeight.Bold
-            else FontWeight.Medium,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             letterSpacing = 1.sp
         )
     }
