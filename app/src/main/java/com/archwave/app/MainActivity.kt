@@ -46,7 +46,6 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 private val Accent = Color(0xFF8FA8FF)
-private val NothingRed = Color(0xFFE32636)
 private val VisualizerWhite = Color(0xFFE8EAF0)
 private val DarkBackground = Color(0xFF090A0C)
 private val LightBackground = Color(0xFFF0F1F6)
@@ -1214,7 +1213,7 @@ fun AudioWave(
         targetValue = (2f * PI).toFloat(),
         animationSpec = infiniteRepeatable(
             animation = tween(
-                durationMillis = 4200,
+                durationMillis = 5200,
                 easing = LinearEasing
             ),
             repeatMode = RepeatMode.Restart
@@ -1268,7 +1267,7 @@ fun AudioWave(
                     val wave = if (animationEnabled) {
                         sin(
                             xPosition * 2f * PI.toFloat() +
-                                    phase * 0.8f
+                                    phase * 1f
                         ) * (
                                 height * 0.075f +
                                         localLevel * height * 0.16f
@@ -1291,7 +1290,7 @@ fun AudioWave(
 
                         val pulse = if (animationEnabled) {
                             (sin(
-                                column * 0.31f - phase * 1.15f
+                                column * 0.31f - phase * 2f
                             ) + 1f) * 0.5f
                         } else {
                             0.35f
@@ -1311,7 +1310,7 @@ fun AudioWave(
 
                         drawCircle(
                             color = if (isAccent) {
-                                NothingRed.copy(alpha = alpha)
+                                Accent.copy(alpha = alpha)
                             } else {
                                 VisualizerWhite.copy(alpha = alpha)
                             },
@@ -1359,13 +1358,13 @@ fun AudioWave(
                         val organic = sin(
                             xPosition * frequency * 2f *
                                     PI.toFloat() +
-                                    phase * 1.1f +
+                                    phase * 1f +
                                     phaseShift
                         )
 
                         val secondary = sin(
                             xPosition * 4f * PI.toFloat() -
-                                    phase * 0.65f +
+                                    phase * 2f +
                                     phaseShift
                         ) * 0.22f
 
@@ -1422,7 +1421,7 @@ fun AudioWave(
                     3f,
                     3.1f,
                     3.4f,
-                    NothingRed,
+                    Accent,
                     1.2f,
                     0.62f
                 )
@@ -1446,7 +1445,7 @@ fun AudioWave(
 
                     val motion = if (animationEnabled) {
                         0.72f +
-                                (sin(i * 0.42f + phase * 1.25f) + 1f) *
+                                (sin(i * 0.42f + phase * 2f) + 1f) *
                                 0.18f
                     } else {
                         0.62f
@@ -1464,7 +1463,7 @@ fun AudioWave(
                     val barColor = if (
                         i % 9 == 4 || band > 0.82f
                     ) {
-                        NothingRed
+                        Accent
                     } else {
                         VisualizerWhite
                     }
@@ -1485,7 +1484,7 @@ fun AudioWave(
 
                     drawRoundRect(
                         color = barColor.copy(
-                            alpha = if (barColor == NothingRed) {
+                            alpha = if (barColor == Accent) {
                                 0.95f
                             } else {
                                 0.76f
@@ -1525,7 +1524,7 @@ fun AudioWave(
                 val rays = 72
 
                 val pulse = if (animationEnabled) {
-                    (sin(phase * 1.4f) + 1f) * 0.5f
+                    (sin(phase * 2f) + 1f) * 0.5f
                 } else {
                     0f
                 }
@@ -1547,7 +1546,7 @@ fun AudioWave(
                 )
 
                 drawCircle(
-                    color = NothingRed.copy(
+                    color = Accent.copy(
                         alpha = 0.07f + pulse * 0.08f
                     ),
                     radius = radius * (0.42f + pulse * 0.025f),
@@ -1564,7 +1563,7 @@ fun AudioWave(
                     val band = frequencyAt(position)
 
                     val wave = if (animationEnabled) {
-                        (sin(angle * 3f + phase * 1.2f) + 1f) * 0.5f
+                        (sin(angle * 3f + phase * 2f) + 1f) * 0.5f
                     } else {
                         0.25f
                     }
@@ -1589,7 +1588,7 @@ fun AudioWave(
                     val rayColor = if (
                         i % 12 == 0 || band > 0.88f
                     ) {
-                        NothingRed
+                        Accent
                     } else {
                         VisualizerWhite
                     }
