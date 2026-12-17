@@ -1,6 +1,7 @@
 
 package com.archwave.app
 
+import androidx.compose.animation.animateColorAsState
 import android.os.Bundle
 import android.content.Context
 import android.content.Intent
@@ -67,10 +68,35 @@ fun ArchWaveScreen() {
     var animationEnabled by remember { mutableStateOf(true) }
     var lightTheme by remember { mutableStateOf(false) }
 
-    val background = if (lightTheme) Color(0xFFF0F1F6) else Color(0xFF090A0C)
-    val card = if (lightTheme) Color(0xFFFFFFFF) else Color(0xFF17191D)
-    val white = if (lightTheme) Color(0xFF17191D) else Color(0xFFF2F3F5)
-    val gray = if (lightTheme) Color(0xFF707580) else Color(0xFF92969E)
+    // Плавный переход всей цветовой палитры
+    val themeTransition = tween<Color>(
+        durationMillis = 650,
+        easing = FastOutSlowInEasing
+    )
+
+    val background by animateColorAsState(
+        targetValue = if (lightTheme) Color(0xFFF0F1F6) else Color(0xFF090A0C),
+        animationSpec = themeTransition,
+        label = "screen_background"
+    )
+
+    val card by animateColorAsState(
+        targetValue = if (lightTheme) Color.White else Color(0xFF17191D),
+        animationSpec = themeTransition,
+        label = "surface_color"
+    )
+
+    val white by animateColorAsState(
+        targetValue = if (lightTheme) Color(0xFF17191D) else Color(0xFFF2F3F5),
+        animationSpec = themeTransition,
+        label = "primary_text_color"
+    )
+
+    val gray by animateColorAsState(
+        targetValue = if (lightTheme) Color(0xFF707580) else Color(0xFF92969E),
+        animationSpec = themeTransition,
+        label = "secondary_text_color"
+    )
 
     var permissionGranted by remember {
         mutableStateOf(
@@ -710,18 +736,32 @@ fun ThemeCard(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    val selectionColor by animateColorAsState(
+        targetValue = if (selected) Accent.copy(alpha = 0.13f) else Color.Transparent,
+        animationSpec = tween(350, easing = FastOutSlowInEasing),
+        label = "theme_selection"
+    )
+
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) Accent else white.copy(alpha = 0.12f),
+        animationSpec = tween(350, easing = FastOutSlowInEasing),
+        label = "theme_border"
+    )
+
+    val borderWidth by animateDpAsState(
+        targetValue = if (selected) 1.7.dp else 1.dp,
+        animationSpec = tween(350, easing = FastOutSlowInEasing),
+        label = "theme_border_width"
+    )
+
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(
-                if (selected) Accent.copy(alpha = 0.10f)
-                else Color.Transparent
-            )
+            .background(selectionColor)
             .border(
-                width = if (selected) 1.5.dp else 1.dp,
-                color = if (selected) Accent
-                else white.copy(alpha = 0.12f),
-                shape = RoundedCornerShape(16.dp)
+                borderWidth,
+                borderColor,
+                RoundedCornerShape(16.dp)
             )
             .clickable { onClick() }
             .padding(10.dp)
@@ -729,30 +769,50 @@ fun ThemeCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(62.dp)
+                .height(70.dp)
                 .clip(RoundedCornerShape(10.dp))
                 .background(preview)
                 .border(
                     1.dp,
-                    white.copy(alpha = 0.10f),
+                    white.copy(alpha = 0.1f),
                     RoundedCornerShape(10.dp)
                 ),
             contentAlignment = Alignment.Center
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(5.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
+                Crossfade(
+                    targetState = selected,
+                    animationSpec = tween(300),
+                    label = "theme_symbol"
+                ) { isSelected ->
+                    Text(
+                        text = when {
+                            isSelected && title == "DARK" -> "☾"
+                            isSelected && title == "LIGHT" -> "☀"
+                            title == "DARK" -> "◐"
+                            else -> "☼"
+                        },
+                        color = if (title == "DARK") Color.White
+                        else Color(0xFF252D40),
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+
                 Box(
                     Modifier
-                        .width(42.dp)
+                        .width(44.dp)
                         .height(5.dp)
                         .clip(RoundedCornerShape(50))
                         .background(
-                            if (title == "DARK") Color.White
-                            else Color(0xFF252D40)
+                            if (title == "DARK") Color.White.copy(alpha = 0.85f)
+                            else Color(0xFF252D40).copy(alpha = 0.75f)
                         )
                 )
+
                 Box(
                     Modifier
                         .width(28.dp)
@@ -774,6 +834,7 @@ fun ThemeCard(
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.sp
                 )
+
                 Text(
                     subtitle,
                     color = white.copy(alpha = 0.6f),
@@ -781,20 +842,37 @@ fun ThemeCard(
                 )
             }
 
-            if (selected) {
-                Box(
-                    modifier = Modifier
-                        .size(19.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(Accent),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        "✓",
-                        color = Color.White,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+            Crossfade(
+                targetState = selected,
+                animationSpec = tween(250),
+                label = "theme_indicator"
+            ) { isSelected ->
+                if (isSelected) {
+                    Box(
+                        modifier = Modifier
+                            .size(21.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(Accent),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            "✓",
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                } else {
+                    Box(
+                        Modifier.size(21.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            if (title == "DARK") "☾" else "☀",
+                            color = white.copy(alpha = 0.55f),
+                            fontSize = 15.sp
+                        )
+                    }
                 }
             }
         }
