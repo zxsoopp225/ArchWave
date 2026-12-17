@@ -1,7 +1,6 @@
 
 package com.archwave.app
 
-import androidx.compose.animation.animateColorAsState
 import android.os.Bundle
 import android.content.Context
 import android.content.Intent
@@ -13,7 +12,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -68,7 +67,6 @@ fun ArchWaveScreen() {
     var animationEnabled by remember { mutableStateOf(true) }
     var lightTheme by remember { mutableStateOf(false) }
 
-    // Плавный переход всей цветовой палитры
     val themeTransition = tween<Color>(
         durationMillis = 650,
         easing = FastOutSlowInEasing
@@ -166,7 +164,6 @@ fun ArchWaveScreen() {
         ) {
             Spacer(Modifier.height(10.dp))
 
-            // HEADER
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -201,7 +198,6 @@ fun ArchWaveScreen() {
 
             Spacer(Modifier.height(16.dp))
 
-            // CONTENT AREA: navigation stays outside this area
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -286,8 +282,8 @@ fun ArchWaveScreen() {
 
             Spacer(Modifier.height(12.dp))
 
-            // FIXED MONOLITH NAVIGATION
-            Row(
+            // ПЛАВНО ДВИГАЮЩИЙСЯ ИНДИКАТОР НАВИГАЦИИ
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
                     .shadow(
@@ -298,41 +294,71 @@ fun ArchWaveScreen() {
                     )
                     .clip(RoundedCornerShape(22.dp))
                     .background(card)
-                    .padding(6.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(6.dp)
             ) {
-                NavItem(
-                    label = "HOME",
-                    icon = "⌂",
-                    selected = selectedTab == "HOME",
-                    white = white,
-                    gray = gray,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    selectedTab = "HOME"
+                val navItemWidth = (maxWidth - 8.dp) / 3
+
+                val selectedIndex = when (selectedTab) {
+                    "HOME" -> 0
+                    "DEVICES" -> 1
+                    else -> 2
                 }
 
-                NavItem(
-                    label = "DEVICES",
-                    icon = "▣",
-                    selected = selectedTab == "DEVICES",
-                    white = white,
-                    gray = gray,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    selectedTab = "DEVICES"
-                }
+                val indicatorOffset by animateDpAsState(
+                    targetValue = (navItemWidth + 4.dp) * selectedIndex,
+                    animationSpec = spring(
+                        dampingRatio = 0.82f,
+                        stiffness = 420f
+                    ),
+                    label = "navigation_indicator"
+                )
 
-                NavItem(
-                    label = "SETTINGS",
-                    icon = "⚙",
-                    selected = selectedTab == "SETTINGS",
-                    white = white,
-                    gray = gray,
-                    modifier = Modifier.weight(1f)
+                Box(
+                    modifier = Modifier
+                        .offset(x = indicatorOffset)
+                        .width(navItemWidth)
+                        .height(56.dp)
+                        .clip(RoundedCornerShape(17.dp))
+                        .background(Accent.copy(alpha = 0.16f))
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    selectedTab = "SETTINGS"
+                    NavItem(
+                        label = "HOME",
+                        icon = "⌂",
+                        selected = selectedTab == "HOME",
+                        white = white,
+                        gray = gray,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        selectedTab = "HOME"
+                    }
+
+                    NavItem(
+                        label = "DEVICES",
+                        icon = "▣",
+                        selected = selectedTab == "DEVICES",
+                        white = white,
+                        gray = gray,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        selectedTab = "DEVICES"
+                    }
+
+                    NavItem(
+                        label = "SETTINGS",
+                        icon = "⚙",
+                        selected = selectedTab == "SETTINGS",
+                        white = white,
+                        gray = gray,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        selectedTab = "SETTINGS"
+                    }
                 }
             }
 
@@ -370,6 +396,7 @@ fun HomeScreen(
             fontSize = 35.sp,
             fontWeight = FontWeight.SemiBold
         )
+
         Text(
             "Your space.",
             color = gray,
@@ -443,6 +470,7 @@ fun HomeScreen(
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium
                 )
+
                 Spacer(Modifier.height(3.dp))
                 Text(message, color = gray, fontSize = 10.sp)
             }
@@ -567,6 +595,7 @@ fun SettingsScreen(
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Medium
                     )
+
                     Text(
                         "Adjust the reaction to music",
                         color = gray,
@@ -622,6 +651,7 @@ fun SettingsScreen(
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Medium
                 )
+
                 Text(
                     "Animate the visualizer waves",
                     color = gray,
@@ -707,6 +737,7 @@ fun SettingsScreen(
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 2.sp
                 )
+
                 Text(
                     "Wireless Audio Visualizer",
                     color = gray,
@@ -783,9 +814,12 @@ fun ThemeCard(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Crossfade(
+                AnimatedContent(
                     targetState = selected,
-                    animationSpec = tween(300),
+                    transitionSpec = {
+                        (fadeIn(tween(260)) + scaleIn(initialScale = 0.72f)) togetherWith
+                                (fadeOut(tween(180)) + scaleOut(targetScale = 0.82f))
+                    },
                     label = "theme_symbol"
                 ) { isSelected ->
                     Text(
@@ -891,6 +925,7 @@ fun SettingsSectionTitle(
         letterSpacing = 2.sp,
         fontWeight = FontWeight.Bold
     )
+
     Spacer(Modifier.height(9.dp))
 }
 
@@ -936,7 +971,9 @@ fun DevicesScreen(
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold
                 )
+
                 Spacer(Modifier.height(5.dp))
+
                 Text(
                     "Connect your desktop to see it here.",
                     color = gray,
@@ -956,7 +993,7 @@ fun AudioWave(
     animationEnabled: Boolean
 ) {
     val animatedBass by animateFloatAsState(
-        targetValue = bass,
+        targetValue = if (animationEnabled) bass else 0f,
         animationSpec = spring(
             dampingRatio = 0.72f,
             stiffness = 180f
@@ -965,7 +1002,7 @@ fun AudioWave(
     )
 
     val animatedMid by animateFloatAsState(
-        targetValue = mid,
+        targetValue = if (animationEnabled) mid else 0f,
         animationSpec = spring(
             dampingRatio = 0.72f,
             stiffness = 180f
@@ -974,7 +1011,7 @@ fun AudioWave(
     )
 
     val animatedTreble by animateFloatAsState(
-        targetValue = treble,
+        targetValue = if (animationEnabled) treble else 0f,
         animationSpec = spring(
             dampingRatio = 0.72f,
             stiffness = 180f
@@ -988,15 +1025,23 @@ fun AudioWave(
         if (animationEnabled) {
             while (true) {
                 phase.animateTo(
-                    targetValue = phase.value + (2 * Math.PI).toFloat(),
+                    targetValue = (2 * Math.PI).toFloat(),
                     animationSpec = tween(
                         durationMillis = 2400,
                         easing = LinearEasing
                     )
                 )
+
+                phase.snapTo(0f)
             }
         } else {
-            phase.snapTo(0f)
+            phase.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(
+                    durationMillis = 420,
+                    easing = FastOutSlowInEasing
+                )
+            )
         }
     }
 
@@ -1080,10 +1125,7 @@ fun NavItem(
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(17.dp))
-            .background(
-                if (selected) Accent.copy(alpha = 0.16f)
-                else Color.Transparent
-            )
+            .background(Color.Transparent)
             .clickable { onClick() }
             .padding(vertical = 9.dp, horizontal = 3.dp),
         horizontalAlignment = Alignment.CenterHorizontally
