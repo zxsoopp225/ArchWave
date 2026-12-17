@@ -46,6 +46,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 private val Accent = Color(0xFF8FA8FF)
+private val NothingRed = Color(0xFFE32636)
 private val VisualizerWhite = Color(0xFFE8EAF0)
 private val DarkBackground = Color(0xFF090A0C)
 private val LightBackground = Color(0xFFF0F1F6)
@@ -80,7 +81,9 @@ fun ArchWaveScreen() {
     var sensitivity by remember { mutableFloatStateOf(100f) }
     var animationEnabled by remember { mutableStateOf(true) }
     var lightTheme by remember { mutableStateOf(false) }
-    var visualizerMode by remember { mutableStateOf(VisualizerMode.DOTS) }
+    var visualizerMode by remember {
+        mutableStateOf(VisualizerMode.DOTS)
+    }
 
     val themeTransition = tween<Color>(
         durationMillis = 650,
@@ -121,7 +124,9 @@ fun ArchWaveScreen() {
     }
 
     var captureActive by remember { mutableStateOf(false) }
-    var captureMessage by remember { mutableStateOf("AUDIO CAPTURE NOT STARTED") }
+    var captureMessage by remember {
+        mutableStateOf("AUDIO CAPTURE NOT STARTED")
+    }
     var searching by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("READY TO CONNECT") }
 
@@ -154,12 +159,16 @@ fun ArchWaveScreen() {
             }
 
             try {
-                ContextCompat.startForegroundService(context, serviceIntent)
+                ContextCompat.startForegroundService(
+                    context,
+                    serviceIntent
+                )
                 captureActive = true
                 captureMessage = "AUDIO CAPTURE ACTIVE"
             } catch (e: Exception) {
                 captureActive = false
-                captureMessage = "SERVICE ERROR: ${e.javaClass.simpleName}"
+                captureMessage =
+                    "SERVICE ERROR: ${e.javaClass.simpleName}"
             }
         } else {
             captureMessage = "SYSTEM CAPTURE PERMISSION DENIED"
@@ -191,6 +200,7 @@ fun ArchWaveScreen() {
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 3.sp
                     )
+
                     Text(
                         "WIRELESS AUDIO",
                         color = gray,
@@ -205,7 +215,10 @@ fun ArchWaveScreen() {
                     modifier = Modifier
                         .clip(CircleShape)
                         .background(card)
-                        .padding(horizontal = 13.dp, vertical = 9.dp)
+                        .padding(
+                            horizontal = 13.dp,
+                            vertical = 9.dp
+                        )
                 ) {
                     Text("v1.0", color = gray, fontSize = 11.sp)
                 }
@@ -218,7 +231,6 @@ fun ArchWaveScreen() {
                     .weight(1f)
                     .fillMaxWidth()
             ) {
-                // Переход между вкладками оставлен без изменений.
                 Crossfade(
                     targetState = selectedTab,
                     label = "screen_transition"
@@ -245,8 +257,10 @@ fun ArchWaveScreen() {
                                         context,
                                         AudioCaptureService::class.java
                                     ).apply {
-                                        action = AudioCaptureService.ACTION_STOP
+                                        action =
+                                            AudioCaptureService.ACTION_STOP
                                     }
+
                                     context.startService(stopIntent)
                                     captureActive = false
                                     captureMessage = "AUDIO CAPTURE STOPPED"
@@ -268,6 +282,7 @@ fun ArchWaveScreen() {
                             onSearchClick = {
                                 searching = true
                                 message = "SCANNING LOCAL NETWORK"
+
                                 scope.launch {
                                     kotlinx.coroutines.delay(2000)
                                     searching = false
@@ -278,13 +293,21 @@ fun ArchWaveScreen() {
 
                         "SETTINGS" -> SettingsScreen(
                             sensitivity = sensitivity,
-                            onSensitivityChange = { sensitivity = it },
+                            onSensitivityChange = {
+                                sensitivity = it
+                            },
                             animationEnabled = animationEnabled,
-                            onAnimationChange = { animationEnabled = it },
+                            onAnimationChange = {
+                                animationEnabled = it
+                            },
                             lightTheme = lightTheme,
-                            onThemeChange = { lightTheme = it },
+                            onThemeChange = {
+                                lightTheme = it
+                            },
                             visualizerMode = visualizerMode,
-                            onVisualizerModeChange = { visualizerMode = it },
+                            onVisualizerModeChange = {
+                                visualizerMode = it
+                            },
                             white = white,
                             gray = gray,
                             card = card
@@ -336,6 +359,7 @@ private fun NavigationBar(
             .padding(6.dp)
     ) {
         val itemWidth = (maxWidth - 8.dp) / 3
+
         val selectedIndex = when (selectedTab) {
             "HOME" -> 0
             "DEVICES" -> 1
@@ -366,19 +390,37 @@ private fun NavigationBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             NavItem(
-                "HOME", "⌂", selectedTab == "HOME",
-                white, gray, Modifier.weight(1f)
-            ) { onTabSelected("HOME") }
+                "HOME",
+                "⌂",
+                selectedTab == "HOME",
+                white,
+                gray,
+                Modifier.weight(1f)
+            ) {
+                onTabSelected("HOME")
+            }
 
             NavItem(
-                "DEVICES", "▣", selectedTab == "DEVICES",
-                white, gray, Modifier.weight(1f)
-            ) { onTabSelected("DEVICES") }
+                "DEVICES",
+                "▣",
+                selectedTab == "DEVICES",
+                white,
+                gray,
+                Modifier.weight(1f)
+            ) {
+                onTabSelected("DEVICES")
+            }
 
             NavItem(
-                "SETTINGS", "⚙", selectedTab == "SETTINGS",
-                white, gray, Modifier.weight(1f)
-            ) { onTabSelected("SETTINGS") }
+                "SETTINGS",
+                "⚙",
+                selectedTab == "SETTINGS",
+                white,
+                gray,
+                Modifier.weight(1f)
+            ) {
+                onTabSelected("SETTINGS")
+            }
         }
     }
 }
@@ -431,14 +473,16 @@ fun HomeScreen(
 
         Spacer(Modifier.height(18.dp))
 
-        // Основная область визуализатора.
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(190.dp)
                 .clip(RoundedCornerShape(26.dp))
                 .background(card)
-                .padding(horizontal = 12.dp, vertical = 14.dp),
+                .padding(
+                    horizontal = 12.dp,
+                    vertical = 14.dp
+                ),
             contentAlignment = Alignment.Center
         ) {
             AudioWave(
@@ -484,7 +528,8 @@ fun HomeScreen(
                     .size(9.dp)
                     .clip(CircleShape)
                     .background(
-                        if (searching) Accent else Color(0xFF656970)
+                        if (searching) Accent
+                        else Color(0xFF656970)
                     )
             )
 
@@ -500,7 +545,12 @@ fun HomeScreen(
                 )
 
                 Spacer(Modifier.height(3.dp))
-                Text(message, color = gray, fontSize = 10.sp)
+
+                Text(
+                    message,
+                    color = gray,
+                    fontSize = 10.sp
+                )
             }
         }
 
@@ -532,7 +582,8 @@ fun HomeScreen(
         Spacer(Modifier.height(12.dp))
 
         ActionButton(
-            text = if (searching) "SEARCHING..." else "CONNECT TO DESKTOP",
+            text = if (searching) "SEARCHING..."
+            else "CONNECT TO DESKTOP",
             background = Color(0xFFE8EAF0),
             textColor = Color(0xFF090A0C),
             enabled = !searching,
@@ -562,7 +613,10 @@ private fun ActionButton(
             )
             .clip(RoundedCornerShape(19.dp))
             .background(background)
-            .clickable(enabled = enabled, onClick = onClick),
+            .clickable(
+                enabled = enabled,
+                onClick = onClick
+            ),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -617,56 +671,74 @@ fun SettingsScreen(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(20.dp))
                 .background(card)
-                .padding(17.dp)
+                .padding(15.dp)
         ) {
             Text(
                 "Visualization system",
                 color = white,
-                fontSize = 15.sp,
+                fontSize = 14.sp,
                 fontWeight = FontWeight.Medium
             )
 
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(3.dp))
 
             Text(
                 "Choose how your music is displayed.",
                 color = gray,
-                fontSize = 11.sp
+                fontSize = 10.sp
             )
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(12.dp))
 
-            VisualizerMode.values().forEach { mode ->
-                ModeOption(
-                    mode = mode,
-                    selected = visualizerMode == mode,
-                    white = white,
-                    gray = gray,
-                    onClick = { onVisualizerModeChange(mode) }
-                )
+            VisualizerMode.values().toList().chunked(2).forEach { rowModes ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    rowModes.forEach { mode ->
+                        ModeOption(
+                            mode = mode,
+                            selected = visualizerMode == mode,
+                            white = white,
+                            gray = gray,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                onVisualizerModeChange(mode)
+                            }
+                        )
+                    }
 
-                if (mode != VisualizerMode.values().last()) {
-                    Spacer(Modifier.height(7.dp))
+                    if (rowModes.size == 1) {
+                        Spacer(Modifier.weight(1f))
+                    }
                 }
+
+                Spacer(Modifier.height(7.dp))
             }
 
-            Spacer(Modifier.height(19.dp))
-            Divider(color = gray.copy(alpha = 0.15f))
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(8.dp))
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            HorizontalDivider(
+                color = gray.copy(alpha = 0.15f)
+            )
+
+            Spacer(Modifier.height(13.dp))
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Column(Modifier.weight(1f)) {
                     Text(
                         "Sensitivity",
                         color = white,
-                        fontSize = 15.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.Medium
                     )
 
                     Text(
                         "Adjust the reaction to music",
                         color = gray,
-                        fontSize = 11.sp
+                        fontSize = 10.sp
                     )
                 }
 
@@ -829,50 +901,73 @@ private fun ModeOption(
     selected: Boolean,
     white: Color,
     gray: Color,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     val background by animateColorAsState(
-        targetValue = if (selected) Accent.copy(alpha = 0.12f) else Color.Transparent,
-        animationSpec = tween(220),
+        targetValue = if (selected) {
+            Accent.copy(alpha = 0.13f)
+        } else {
+            Color.Transparent
+        },
+        animationSpec = tween(200),
         label = "mode_background"
     )
 
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) {
+            Accent.copy(alpha = 0.75f)
+        } else {
+            gray.copy(alpha = 0.16f)
+        },
+        animationSpec = tween(200),
+        label = "mode_border"
+    )
+
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(13.dp))
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
             .background(background)
             .border(
-                width = 1.dp,
-                color = if (selected) Accent.copy(alpha = 0.65f)
-                else gray.copy(alpha = 0.13f),
-                shape = RoundedCornerShape(13.dp)
+                1.dp,
+                borderColor,
+                RoundedCornerShape(12.dp)
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 11.dp),
+            .padding(
+                horizontal = 9.dp,
+                vertical = 9.dp
+            ),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
             Text(
                 mode.title,
                 color = white,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1
             )
 
             Text(
-                mode.description,
+                when (mode) {
+                    VisualizerMode.DOTS -> "Nothing matrix"
+                    VisualizerMode.WAVE -> "Smooth signal"
+                    VisualizerMode.SPECTRUM -> "Frequency bars"
+                    VisualizerMode.CIRCULAR -> "Radial pulse"
+                },
                 color = gray,
-                fontSize = 10.sp
+                fontSize = 8.sp,
+                maxLines = 1
             )
         }
 
         Box(
             modifier = Modifier
-                .size(19.dp)
+                .size(15.dp)
                 .clip(CircleShape)
                 .border(
-                    1.5.dp,
+                    1.2.dp,
                     if (selected) Accent else gray.copy(alpha = 0.5f),
                     CircleShape
                 ),
@@ -881,7 +976,7 @@ private fun ModeOption(
             if (selected) {
                 Box(
                     Modifier
-                        .size(9.dp)
+                        .size(7.dp)
                         .clip(CircleShape)
                         .background(Accent)
                 )
@@ -901,14 +996,18 @@ fun ThemeCard(
     onClick: () -> Unit
 ) {
     val selectionColor by animateColorAsState(
-        targetValue = if (selected) Accent.copy(alpha = 0.12f)
-        else Color.Transparent,
+        targetValue = if (selected) {
+            Accent.copy(alpha = 0.12f)
+        } else {
+            Color.Transparent
+        },
         animationSpec = tween(260),
         label = "theme_selection"
     )
 
     val borderColor by animateColorAsState(
-        targetValue = if (selected) Accent else white.copy(alpha = 0.12f),
+        targetValue = if (selected) Accent
+        else white.copy(alpha = 0.12f),
         animationSpec = tween(260),
         label = "theme_border"
     )
@@ -917,7 +1016,11 @@ fun ThemeCard(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
             .background(selectionColor)
-            .border(1.dp, borderColor, RoundedCornerShape(16.dp))
+            .border(
+                1.dp,
+                borderColor,
+                RoundedCornerShape(16.dp)
+            )
             .clickable(onClick = onClick)
             .padding(10.dp)
     ) {
@@ -929,12 +1032,14 @@ fun ThemeCard(
                 .background(preview),
             contentAlignment = Alignment.Center
         ) {
-            // Существующая смена символа сохранена.
+            // Существующая анимация смены символа сохранена.
             AnimatedContent(
                 targetState = selected,
                 transitionSpec = {
-                    (fadeIn(tween(260)) + scaleIn(initialScale = 0.9f)) togetherWith
-                            (fadeOut(tween(180)) + scaleOut(targetScale = 0.9f))
+                    (fadeIn(tween(260)) +
+                            scaleIn(initialScale = 0.9f)) togetherWith
+                            (fadeOut(tween(180)) +
+                                    scaleOut(targetScale = 0.9f))
                 },
                 label = "theme_symbol"
             ) { isSelected ->
@@ -945,8 +1050,11 @@ fun ThemeCard(
                         title == "DARK" -> "◐"
                         else -> "☼"
                     },
-                    color = if (title == "DARK") Color.White
-                    else Color(0xFF252D40),
+                    color = if (title == "DARK") {
+                        Color.White
+                    } else {
+                        Color(0xFF252D40)
+                    },
                     fontSize = 23.sp
                 )
             }
@@ -979,7 +1087,11 @@ fun ThemeCard(
                         .background(Accent),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("✓", color = Color.White, fontSize = 12.sp)
+                    Text(
+                        "✓",
+                        color = Color.White,
+                        fontSize = 12.sp
+                    )
                 }
             }
         }
@@ -987,7 +1099,10 @@ fun ThemeCard(
 }
 
 @Composable
-fun SettingsSectionTitle(title: String, gray: Color) {
+fun SettingsSectionTitle(
+    title: String,
+    gray: Color
+) {
     Text(
         title,
         color = gray,
@@ -995,6 +1110,7 @@ fun SettingsSectionTitle(title: String, gray: Color) {
         letterSpacing = 2.sp,
         fontWeight = FontWeight.Bold
     )
+
     Spacer(Modifier.height(9.dp))
 }
 
@@ -1089,14 +1205,16 @@ fun AudioWave(
         label = "treble_level"
     )
 
-    val phaseAnimation = rememberInfiniteTransition(label = "visualizer_motion")
+    val phaseTransition = rememberInfiniteTransition(
+        label = "visualizer_motion"
+    )
 
-    val animatedPhase by phaseAnimation.animateFloat(
+    val animatedPhase by phaseTransition.animateFloat(
         initialValue = 0f,
         targetValue = (2f * PI).toFloat(),
         animationSpec = infiniteRepeatable(
             animation = tween(
-                durationMillis = 3200,
+                durationMillis = 4200,
                 easing = LinearEasing
             ),
             repeatMode = RepeatMode.Restart
@@ -1111,214 +1229,385 @@ fun AudioWave(
     ) {
         val width = size.width
         val height = size.height
-        val centerY = height / 2f
-        val centerX = width / 2f
-        val factor = (sensitivity / 100f) * 1.8f
+        val centerX = width * 0.5f
+        val centerY = height * 0.5f
 
-        val b = (animatedBass * factor).coerceIn(0f, 1.5f)
-        val m = (animatedMid * factor).coerceIn(0f, 1.5f)
-        val t = (animatedTreble * factor).coerceIn(0f, 1.5f)
+        val sensitivityFactor =
+            (sensitivity / 100f * 1.85f).coerceIn(0f, 2f)
+
+        val b = (animatedBass * sensitivityFactor).coerceIn(0f, 1.5f)
+        val m = (animatedMid * sensitivityFactor).coerceIn(0f, 1.5f)
+        val t = (animatedTreble * sensitivityFactor).coerceIn(0f, 1.5f)
+
+        fun frequencyAt(position: Float): Float {
+            val p = position.coerceIn(0f, 1f)
+
+            return if (p < 0.5f) {
+                b + (m - b) * (p * 2f)
+            } else {
+                m + (t - m) * ((p - 0.5f) * 2f)
+            }
+        }
 
         when (mode) {
+
+            // NOTHING OS DOT MATRIX
             VisualizerMode.DOTS -> {
-                val columns = 27
-                val rows = 9
+                val columns = 35
+                val rows = 11
+
                 val spacingX = width / (columns + 1)
                 val spacingY = height / (rows + 1)
-                val maxRadius = 2.6f
 
-                for (xIndex in 0 until columns) {
-                    val xPosition = xIndex.toFloat() / (columns - 1)
-                    val band = when {
-                        xPosition < 0.33f -> b
-                        xPosition < 0.66f -> m
-                        else -> t
-                    }
+                for (column in 0 until columns) {
+                    val xPosition =
+                        column.toFloat() / (columns - 1)
 
-                    for (yIndex in 0 until rows) {
-                        val yPosition = yIndex.toFloat() / (rows - 1)
-                        val distance = abs(yPosition - 0.5f) * 2f
+                    val localLevel = frequencyAt(xPosition)
 
-                        val envelope = (1f - distance).coerceAtLeast(0f)
-                        val movement = if (animationEnabled) {
-                            (sin(xIndex * 0.42f + phase) * 0.5f + 0.5f)
-                        } else {
-                            0.25f
-                        }
-
-                        val response = (band * envelope * movement).coerceIn(0f, 1f)
-                        val radius = maxRadius + response * 3.2f
-                        val alpha = 0.22f + response * 0.78f
-
-                        drawCircle(
-                            color = if (response > 0.55f) Accent.copy(alpha = alpha)
-                            else VisualizerWhite.copy(alpha = alpha),
-                            radius = radius,
-                            center = Offset(
-                                spacingX * (xIndex + 1),
-                                spacingY * (yIndex + 1)
-                            )
-                        )
-                    }
-                }
-            }
-
-            VisualizerMode.WAVE -> {
-                val path = Path()
-                val points = 100
-
-                for (i in 0..points) {
-                    val x = width * i / points
-                    val position = i.toFloat() / points
-
-                    val band = when {
-                        position < 0.33f -> b
-                        position < 0.66f -> m
-                        else -> t
-                    }
-
-                    val envelope = sin(position * PI).toFloat()
-                    val movement = if (animationEnabled) {
-                        sin(position * 12f * PI.toFloat() + phase)
+                    val wave = if (animationEnabled) {
+                        sin(
+                            xPosition * 2f * PI.toFloat() +
+                                    phase * 0.8f
+                        ) * (
+                                height * 0.075f +
+                                        localLevel * height * 0.16f
+                                )
                     } else {
                         0f
                     }
 
-                    val audioWave = sin(position * 7f * PI.toFloat() + phase * 0.35f)
-                    val displacement = (
-                            movement * 5f +
-                                    audioWave * band * 42f
-                            ) * envelope
+                    val signalY = centerY + wave
 
-                    val y = centerY + displacement
+                    for (row in 0 until rows) {
+                        val y = spacingY * (row + 1)
 
-                    if (i == 0) path.moveTo(x, y)
-                    else path.lineTo(x, y)
+                        val distance =
+                            abs(y - signalY) / height
+
+                        val signal =
+                            (1f - distance * 3.2f)
+                                .coerceIn(0f, 1f)
+
+                        val pulse = if (animationEnabled) {
+                            (sin(
+                                column * 0.31f - phase * 1.15f
+                            ) + 1f) * 0.5f
+                        } else {
+                            0.35f
+                        }
+
+                        val response = (
+                                signal *
+                                        (0.28f + localLevel * 0.85f) *
+                                        (0.72f + pulse * 0.28f)
+                                ).coerceIn(0f, 1f)
+
+                        val radius = 1.15f + response * 2.15f
+                        val alpha = 0.16f + response * 0.82f
+
+                        val isAccent =
+                            signal > 0.48f && column % 7 == 0
+
+                        drawCircle(
+                            color = if (isAccent) {
+                                NothingRed.copy(alpha = alpha)
+                            } else {
+                                VisualizerWhite.copy(alpha = alpha)
+                            },
+                            radius = radius,
+                            center = Offset(
+                                spacingX * (column + 1),
+                                y
+                            )
+                        )
+                    }
                 }
 
-                drawPath(
-                    path = path,
-                    color = Accent.copy(alpha = 0.13f),
-                    style = Stroke(width = 10f, cap = StrokeCap.Round)
-                )
-
-                drawPath(
-                    path = path,
-                    color = VisualizerWhite,
-                    style = Stroke(width = 2.5f, cap = StrokeCap.Round)
+                drawLine(
+                    color = VisualizerWhite.copy(alpha = 0.055f),
+                    start = Offset(0f, centerY),
+                    end = Offset(width, centerY),
+                    strokeWidth = 1f
                 )
             }
 
+            // LAYERED WAVEFORM
+            VisualizerMode.WAVE -> {
+
+                fun drawSignal(
+                    amplitude: Float,
+                    frequency: Float,
+                    phaseShift: Float,
+                    color: Color,
+                    strokeWidth: Float,
+                    alpha: Float
+                ) {
+                    val path = Path()
+                    val points = 84
+
+                    for (i in 0..points) {
+                        val xPosition = i.toFloat() / points
+                        val x = xPosition * width
+
+                        val envelope =
+                            sin(xPosition * PI).toFloat()
+                                .coerceAtLeast(0f)
+
+                        val level = frequencyAt(xPosition)
+
+                        val organic = sin(
+                            xPosition * frequency * 2f *
+                                    PI.toFloat() +
+                                    phase * 1.1f +
+                                    phaseShift
+                        )
+
+                        val secondary = sin(
+                            xPosition * 4f * PI.toFloat() -
+                                    phase * 0.65f +
+                                    phaseShift
+                        ) * 0.22f
+
+                        val y = centerY +
+                                (organic + secondary) *
+                                (amplitude + level * amplitude * 1.7f) *
+                                envelope
+
+                        if (i == 0) {
+                            path.moveTo(x, y)
+                        } else {
+                            path.lineTo(x, y)
+                        }
+                    }
+
+                    drawPath(
+                        path = path,
+                        color = color.copy(alpha = alpha * 0.16f),
+                        style = Stroke(
+                            width = strokeWidth * 3.8f,
+                            cap = StrokeCap.Round
+                        )
+                    )
+
+                    drawPath(
+                        path = path,
+                        color = color.copy(alpha = alpha),
+                        style = Stroke(
+                            width = strokeWidth,
+                            cap = StrokeCap.Round
+                        )
+                    )
+                }
+
+                drawSignal(
+                    5f,
+                    1.6f,
+                    0f,
+                    Accent,
+                    1.8f,
+                    0.34f
+                )
+
+                drawSignal(
+                    8f,
+                    2.2f,
+                    1.8f,
+                    VisualizerWhite,
+                    2.1f,
+                    0.72f
+                )
+
+                drawSignal(
+                    3f,
+                    3.1f,
+                    3.4f,
+                    NothingRed,
+                    1.2f,
+                    0.62f
+                )
+            }
+
+            // FREQUENCY SPECTRUM
             VisualizerMode.SPECTRUM -> {
-                val bars = 36
-                val gap = 4f
-                val barWidth = (width - gap * (bars - 1)) / bars
+                val bars = 42
+                val gap = 3.2f
+
+                val barWidth =
+                    (width - gap * (bars - 1)) / bars
 
                 for (i in 0 until bars) {
                     val position = i.toFloat() / (bars - 1)
+                    val band = frequencyAt(position)
 
-                    val band = when {
-                        position < 0.33f -> b
-                        position < 0.66f -> m
-                        else -> t
-                    }
+                    val contour =
+                        0.24f +
+                                sin(position * PI).toFloat() * 0.76f
 
-                    val shape = sin(position * PI).toFloat()
-                    val movement = if (animationEnabled) {
-                        (sin(i * 0.48f + phase) + 1f) * 0.5f
+                    val motion = if (animationEnabled) {
+                        0.72f +
+                                (sin(i * 0.42f + phase * 1.25f) + 1f) *
+                                0.18f
                     } else {
-                        0.15f
+                        0.62f
                     }
 
                     val level = (
-                            5f + shape * (8f + band * 75f) * (0.35f + movement * 0.65f)
-                            ).coerceIn(5f, height * 0.47f)
+                            4f +
+                                    contour *
+                                    (5f + band * height * 0.43f) *
+                                    motion
+                            ).coerceIn(4f, height * 0.46f)
 
                     val x = i * (barWidth + gap)
 
+                    val barColor = if (
+                        i % 9 == 4 || band > 0.82f
+                    ) {
+                        NothingRed
+                    } else {
+                        VisualizerWhite
+                    }
+
                     drawRoundRect(
-                        color = Accent.copy(alpha = 0.12f),
-                        topLeft = Offset(x, centerY - level - 3f),
+                        color = barColor.copy(alpha = 0.10f),
+                        topLeft = Offset(
+                            x - 1f,
+                            centerY - level - 3f
+                        ),
                         size = androidx.compose.ui.geometry.Size(
-                            barWidth,
+                            barWidth + 2f,
                             level * 2f + 6f
                         ),
-                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(5f)
+                        cornerRadius =
+                            androidx.compose.ui.geometry.CornerRadius(5f)
                     )
 
                     drawRoundRect(
-                        color = VisualizerWhite.copy(
-                            alpha = 0.65f + band.coerceIn(0f, 0.35f)
+                        color = barColor.copy(
+                            alpha = if (barColor == NothingRed) {
+                                0.95f
+                            } else {
+                                0.76f
+                            }
                         ),
-                        topLeft = Offset(x, centerY - level),
+                        topLeft = Offset(
+                            x,
+                            centerY - level
+                        ),
                         size = androidx.compose.ui.geometry.Size(
                             barWidth,
                             level * 2f
                         ),
-                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(4f)
+                        cornerRadius =
+                            androidx.compose.ui.geometry.CornerRadius(4f)
+                    )
+
+                    drawRoundRect(
+                        color = barColor.copy(alpha = 0.9f),
+                        topLeft = Offset(
+                            x,
+                            centerY - level - 2f
+                        ),
+                        size = androidx.compose.ui.geometry.Size(
+                            barWidth,
+                            2f
+                        ),
+                        cornerRadius =
+                            androidx.compose.ui.geometry.CornerRadius(1f)
                     )
                 }
             }
 
+            // CIRCULAR AUDIO VISUALIZER
             VisualizerMode.CIRCULAR -> {
-                val radius = minOf(width, height) * 0.22f
-                val rays = 64
+                val radius = minOf(width, height) * 0.235f
+                val rays = 72
+
+                val pulse = if (animationEnabled) {
+                    (sin(phase * 1.4f) + 1f) * 0.5f
+                } else {
+                    0f
+                }
 
                 drawCircle(
-                    color = Accent.copy(alpha = 0.12f),
-                    radius = radius,
+                    color = Accent.copy(
+                        alpha = 0.10f + pulse * 0.08f
+                    ),
+                    radius = radius * (1.28f + pulse * 0.035f),
                     center = Offset(centerX, centerY),
-                    style = Stroke(width = 1.5f)
+                    style = Stroke(width = 1.2f)
                 )
 
                 drawCircle(
-                    color = VisualizerWhite.copy(alpha = 0.08f),
-                    radius = radius * 0.68f,
+                    color = VisualizerWhite.copy(alpha = 0.12f),
+                    radius = radius * 0.72f,
                     center = Offset(centerX, centerY),
                     style = Stroke(width = 1f)
                 )
 
+                drawCircle(
+                    color = NothingRed.copy(
+                        alpha = 0.07f + pulse * 0.08f
+                    ),
+                    radius = radius * (0.42f + pulse * 0.025f),
+                    center = Offset(centerX, centerY)
+                )
+
                 for (i in 0 until rays) {
-                    val angle = (i.toFloat() / rays * 2f * PI).toFloat()
+                    val angle =
+                        i.toFloat() / rays * 2f *
+                                PI.toFloat() -
+                                PI.toFloat() / 2f
+
                     val position = i.toFloat() / rays
+                    val band = frequencyAt(position)
 
-                    val band = when {
-                        position < 0.33f -> b
-                        position < 0.66f -> m
-                        else -> t
-                    }
-
-                    val movement = if (animationEnabled) {
-                        (sin(angle * 4f + phase) + 1f) * 0.5f
+                    val wave = if (animationEnabled) {
+                        (sin(angle * 3f + phase * 1.2f) + 1f) * 0.5f
                     } else {
-                        0.1f
+                        0.25f
                     }
 
-                    val length = 3f + band * 23f * (0.35f + movement * 0.65f)
+                    val length =
+                        3f + band * (8f + wave * 22f) +
+                                wave * 2.5f
+
+                    val startRadius = radius
+                    val endRadius = radius + length
 
                     val start = Offset(
-                        centerX + cos(angle) * radius,
-                        centerY + sin(angle) * radius
+                        centerX + cos(angle) * startRadius,
+                        centerY + sin(angle) * startRadius
                     )
 
                     val end = Offset(
-                        centerX + cos(angle) * (radius + length),
-                        centerY + sin(angle) * (radius + length)
+                        centerX + cos(angle) * endRadius,
+                        centerY + sin(angle) * endRadius
                     )
 
+                    val rayColor = if (
+                        i % 12 == 0 || band > 0.88f
+                    ) {
+                        NothingRed
+                    } else {
+                        VisualizerWhite
+                    }
+
                     drawLine(
-                        color = if (band > 0.5f) Accent
-                        else VisualizerWhite,
+                        color = rayColor.copy(
+                            alpha = 0.48f + band.coerceIn(0f, 0.45f)
+                        ),
                         start = start,
                         end = end,
-                        strokeWidth = 2f,
+                        strokeWidth = if (i % 3 == 0) 2.4f else 1.7f,
                         cap = StrokeCap.Round
                     )
                 }
 
                 drawCircle(
-                    color = VisualizerWhite,
-                    radius = 3f,
+                    color = VisualizerWhite.copy(alpha = 0.9f),
+                    radius = 2.8f + pulse * 1.2f,
                     center = Offset(centerX, centerY)
                 )
             }
@@ -1340,7 +1629,10 @@ fun NavItem(
         modifier = modifier
             .clip(RoundedCornerShape(17.dp))
             .clickable(onClick = onClick)
-            .padding(vertical = 9.dp, horizontal = 3.dp),
+            .padding(
+                vertical = 9.dp,
+                horizontal = 3.dp
+            ),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
@@ -1356,7 +1648,11 @@ fun NavItem(
             label,
             color = if (selected) white else gray,
             fontSize = 9.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            fontWeight = if (selected) {
+                FontWeight.Bold
+            } else {
+                FontWeight.Medium
+            },
             letterSpacing = 1.sp
         )
     }
