@@ -75,6 +75,7 @@ fun ArchWaveScreen() {
     val bass by AudioLevelState.bass.collectAsState()
     val mid by AudioLevelState.mid.collectAsState()
     val treble by AudioLevelState.treble.collectAsState()
+    val level by AudioLevelState.level.collectAsState()
 
     var selectedTab by remember { mutableStateOf("HOME") }
     var sensitivity by remember { mutableFloatStateOf(100f) }
@@ -239,6 +240,7 @@ fun ArchWaveScreen() {
                             bass = bass,
                             mid = mid,
                             treble = treble,
+                            level = level,
                             sensitivity = sensitivity,
                             animationEnabled = animationEnabled,
                             visualizerMode = visualizerMode,
@@ -429,6 +431,7 @@ fun HomeScreen(
     bass: Float,
     mid: Float,
     treble: Float,
+    level: Float,
     sensitivity: Float,
     animationEnabled: Boolean,
     visualizerMode: VisualizerMode,
@@ -488,6 +491,7 @@ fun HomeScreen(
                 bass = bass,
                 mid = mid,
                 treble = treble,
+                level = level,
                 sensitivity = sensitivity,
                 animationEnabled = animationEnabled,
                 mode = visualizerMode
@@ -1173,6 +1177,7 @@ fun AudioWave(
     bass: Float,
     mid: Float,
     treble: Float,
+    level: Float,
     sensitivity: Float,
     animationEnabled: Boolean,
     mode: VisualizerMode
@@ -1202,6 +1207,15 @@ fun AudioWave(
             stiffness = 240f
         ),
         label = "treble_level"
+    )
+
+    val animatedLevel by animateFloatAsState(
+        targetValue = if (animationEnabled) level else 0f,
+        animationSpec = spring(
+            dampingRatio = 0.88f,
+            stiffness = 520f
+        ),
+        label = "audio_energy"
     )
 
     val phaseTransition = rememberInfiniteTransition(
@@ -1237,6 +1251,7 @@ fun AudioWave(
         val b = (animatedBass * sensitivityFactor).coerceIn(0f, 1.5f)
         val m = (animatedMid * sensitivityFactor).coerceIn(0f, 1.5f)
         val t = (animatedTreble * sensitivityFactor).coerceIn(0f, 1.5f)
+        val energy = (animatedLevel * sensitivityFactor).coerceIn(0f, 1.5f)
 
         fun frequencyAt(position: Float): Float {
             val p = position.coerceIn(0f, 1f)
@@ -1262,7 +1277,7 @@ fun AudioWave(
                     val xPosition =
                         column.toFloat() / (columns - 1)
 
-                    val localLevel = frequencyAt(xPosition)
+                    val localLevel = (frequencyAt(xPosition) + energy * 0.35f).coerceIn(0f, 1.5f)
 
                     val wave = if (animationEnabled) {
                         sin(
@@ -1370,7 +1385,7 @@ fun AudioWave(
 
                         val y = centerY +
                                 (organic + secondary) *
-                                (amplitude + level * amplitude * 1.7f) *
+                                (amplitude + level * amplitude * 1.7f + energy * amplitude * 0.75f) *
                                 envelope
 
                         if (i == 0) {
@@ -1437,7 +1452,7 @@ fun AudioWave(
 
                 for (i in 0 until bars) {
                     val position = i.toFloat() / (bars - 1)
-                    val band = frequencyAt(position)
+                    val band = (frequencyAt(position) + energy * 0.28f).coerceIn(0f, 1.5f)
 
                     val contour =
                         0.24f +
@@ -1524,7 +1539,7 @@ fun AudioWave(
                 val rays = 72
 
                 val pulse = if (animationEnabled) {
-                    (sin(phase * 2f) + 1f) * 0.5f
+                    ((sin(phase * 2f) + 1f) * 0.5f * 0.35f + energy.coerceIn(0f, 1f) * 0.65f)
                 } else {
                     0f
                 }
@@ -1560,7 +1575,7 @@ fun AudioWave(
                                 PI.toFloat() / 2f
 
                     val position = i.toFloat() / rays
-                    val band = frequencyAt(position)
+                    val band = (frequencyAt(position) + energy * 0.28f).coerceIn(0f, 1.5f)
 
                     val wave = if (animationEnabled) {
                         (sin(angle * 3f + phase * 2f) + 1f) * 0.5f
