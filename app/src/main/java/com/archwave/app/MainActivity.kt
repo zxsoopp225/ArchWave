@@ -1184,6 +1184,7 @@ fun AudioWave(
 ) {
     val spectrum by AudioLevelState.spectrum.collectAsState()
     val factor = (sensitivity / 100f * 1.65f).coerceIn(0f, 2f)
+    val scaledBass = (bass * factor).coerceIn(0f, 1f)
 
     val values = remember(spectrum, animationEnabled, factor) {
         FloatArray(AudioLevelState.BAND_COUNT) { i ->
@@ -1225,7 +1226,7 @@ fun AudioWave(
                     for (row in 0 until rows) {
                         val fromBottom = rows - row
                         val active = fromBottom <= lit
-                        val radius = if (active) 2.15f + energy * 1.15f else 1.25f
+                        val radius = if (active) 2.55f + energy * 1.25f else 1.45f
                         val alpha = if (active) 0.42f + energy * 0.55f else 0.075f
 
                         drawCircle(
@@ -1285,7 +1286,11 @@ fun AudioWave(
                 val barWidth = (w - gap * (bars - 1)) / bars
 
                 for (i in 0 until bars) {
-                    val energy = bandAt(i.toFloat() / (bars - 1))
+                    val energy = if (i % 2 == 0) {
+                        scaledBass
+                    } else {
+                        bandAt(i.toFloat() / (bars - 1))
+                    }
                     val barHeight = energy * h * 0.82f
                     if (barHeight < 0.8f) continue
 
@@ -1332,7 +1337,11 @@ fun AudioWave(
 
                 for (i in 0 until rays) {
                     val position = i.toFloat() / rays
-                    val energy = bandAt(position)
+                    val energy = if (i % 2 == 0) {
+                        scaledBass
+                    } else {
+                        bandAt(position)
+                    }
                     val angle = position * 2f * PI.toFloat() - PI.toFloat() / 2f
                     val length = energy * minOf(w, h) * 0.19f
 
@@ -1359,8 +1368,8 @@ fun AudioWave(
                 }
 
                 drawCircle(
-                    color = Accent.copy(alpha = 0.12f + bass.coerceIn(0f, 1f) * 0.48f),
-                    radius = 7f + bass.coerceIn(0f, 1f) * 20f,
+                    color = Accent.copy(alpha = 0.12f + scaledBass * 0.48f),
+                    radius = 7f + scaledBass * 20f,
                     center = Offset(cx, cy),
                     style = Stroke(width = 2.5f)
                 )
