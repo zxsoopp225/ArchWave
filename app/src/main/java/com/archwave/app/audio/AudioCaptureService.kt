@@ -127,14 +127,8 @@ class AudioCaptureService : Service() {
 
             captureJob = serviceScope.launch {
                 try {
-                    AudioCaptureManager(mediaProjection) {
-                            bass, mid, treble ->
-
-                        AudioLevelState.update(
-                            bass,
-                            mid,
-                            treble
-                        )
+                    AudioCaptureManager(mediaProjection) { spectrum ->
+                        AudioLevelState.update(spectrum)
                     }.start()
 
                 } catch (e: Exception) {

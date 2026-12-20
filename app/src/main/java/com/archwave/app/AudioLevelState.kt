@@ -1,13 +1,13 @@
-
 package com.archwave.app
 
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 object AudioLevelState {
+    const val BAND_COUNT = 48
 
-    private val _level = MutableStateFlow(0f)
-    val level = _level.asStateFlow()
+    private val _spectrum = MutableStateFlow(FloatArray(BAND_COUNT))
+    val spectrum = _spectrum.asStateFlow()
 
     private val _bass = MutableStateFlow(0f)
     val bass = _bass.asStateFlow()
@@ -18,21 +18,43 @@ object AudioLevelState {
     private val _treble = MutableStateFlow(0f)
     val treble = _treble.asStateFlow()
 
-    fun update(
-        bassValue: Float,
-        midValue: Float,
-        trebleValue: Float
-    ) {
-        _bass.value = bassValue.coerceIn(0f, 1f)
-        _mid.value = midValue.coerceIn(0f, 1f)
-        _treble.value = trebleValue.coerceIn(0f, 1f)
+    private val _level = MutableStateFlow(0f)
+    val level = _level.asStateFlow()
 
-        _level.value = (
-                bassValue + midValue + trebleValue
-                ).div(3f).coerceIn(0f, 1f)
+    private val smoothed = FloatArray(BAND_COUNT)
+
+    @Synchronized
+    fun update(rawSpectrum: FloatArray) {
+        if (rawSpectrum.size != BAND_COUNT) return
+
+        for (i in 0 until BAND_COUNT) {
+            val target = rawSpectrum[i].coerceIn(0f, 1f)
+            val factor = if (target > smoothed[i]) 0.62f else 0.24f
+            smoothed[i] += (target - smoothed[i]) * factor
+        }
+
+        val snapshot = smoothed.copyOf()
+        _spectrum.value = snapshot
+
+        _bass.value = average(snapshot, 0, 14)
+        _mid.value = average(snapshot, 14, 35)
+        _treble.value = average(snapshot, 35, BAND_COUNT)
+        _level.value = snapshot.average().toFloat().coerceIn(0f, 1f)
     }
 
+    private fun average(values: FloatArray, from: Int, until: Int): Float {
+        var sum = 0f
+        for (i in from until until) sum += values[i]
+        return (sum / (until - from)).coerceIn(0f, 1f)
+    }
+
+    @Synchronized
     fun reset() {
-        update(0f, 0f, 0f)
+        smoothed.fill(0f)
+        _spectrum.value = FloatArray(BAND_COUNT)
+        _bass.value = 0f
+        _mid.value = 0f
+        _treble.value = 0f
+        _level.value = 0f
     }
 }

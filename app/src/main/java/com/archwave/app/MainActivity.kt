@@ -1182,447 +1182,187 @@ fun AudioWave(
     animationEnabled: Boolean,
     mode: VisualizerMode
 ) {
-    val animatedBass by animateFloatAsState(
-        targetValue = if (animationEnabled) bass else 0f,
-        animationSpec = spring(
-            dampingRatio = 0.82f,
-            stiffness = 240f
-        ),
-        label = "bass_level"
-    )
+    val spectrum by AudioLevelState.spectrum.collectAsState()
+    val factor = (sensitivity / 100f * 1.65f).coerceIn(0f, 2f)
 
-    val animatedMid by animateFloatAsState(
-        targetValue = if (animationEnabled) mid else 0f,
-        animationSpec = spring(
-            dampingRatio = 0.82f,
-            stiffness = 240f
-        ),
-        label = "mid_level"
-    )
+    val values = remember(spectrum, animationEnabled, factor) {
+        FloatArray(AudioLevelState.BAND_COUNT) { i ->
+            if (animationEnabled) {
+                (spectrum.getOrElse(i) { 0f } * factor).coerceIn(0f, 1f)
+            } else 0f
+        }
+    }
 
-    val animatedTreble by animateFloatAsState(
-        targetValue = if (animationEnabled) treble else 0f,
-        animationSpec = spring(
-            dampingRatio = 0.82f,
-            stiffness = 240f
-        ),
-        label = "treble_level"
-    )
+    Canvas(modifier = Modifier.fillMaxSize()) {
+        val w = size.width
+        val h = size.height
+        val cx = w * 0.5f
+        val cy = h * 0.5f
+        val count = values.size
 
-    val animatedLevel by animateFloatAsState(
-        targetValue = if (animationEnabled) level else 0f,
-        animationSpec = spring(
-            dampingRatio = 0.88f,
-            stiffness = 520f
-        ),
-        label = "audio_energy"
-    )
-
-    val phaseTransition = rememberInfiniteTransition(
-        label = "visualizer_motion"
-    )
-
-    val animatedPhase by phaseTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2f * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(
-                durationMillis = 5200,
-                easing = LinearEasing
-            ),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "visualizer_phase"
-    )
-
-    val phase = if (animationEnabled) animatedPhase else 0f
-
-    Canvas(
-        modifier = Modifier.fillMaxSize()
-    ) {
-        val width = size.width
-        val height = size.height
-        val centerX = width * 0.5f
-        val centerY = height * 0.5f
-
-        val sensitivityFactor =
-            (sensitivity / 100f * 1.85f).coerceIn(0f, 2f)
-
-        val b = (animatedBass * sensitivityFactor).coerceIn(0f, 1.5f)
-        val m = (animatedMid * sensitivityFactor).coerceIn(0f, 1.5f)
-        val t = (animatedTreble * sensitivityFactor).coerceIn(0f, 1.5f)
-        val energy = (animatedLevel * sensitivityFactor).coerceIn(0f, 1.5f)
-
-        fun frequencyAt(position: Float): Float {
-            val p = position.coerceIn(0f, 1f)
-
-            return if (p < 0.5f) {
-                b + (m - b) * (p * 2f)
-            } else {
-                m + (t - m) * ((p - 0.5f) * 2f)
-            }
+        fun bandAt(position: Float): Float {
+            val index = position.coerceIn(0f, 1f) * (count - 1)
+            val low = index.toInt()
+            val high = minOf(low + 1, count - 1)
+            val fraction = index - low
+            return values[low] * (1f - fraction) + values[high] * fraction
         }
 
         when (mode) {
-
-            // NOTHING OS DOT MATRIX
             VisualizerMode.DOTS -> {
                 val columns = 35
                 val rows = 11
-
-                val spacingX = width / (columns + 1)
-                val spacingY = height / (rows + 1)
+                val gapX = w / (columns + 1)
+                val gapY = h / (rows + 1)
 
                 for (column in 0 until columns) {
-                    val xPosition =
-                        column.toFloat() / (columns - 1)
-
-                    val localLevel = (frequencyAt(xPosition) + energy * 0.35f).coerceIn(0f, 1.5f)
-
-                    val wave = if (animationEnabled) {
-                        sin(
-                            xPosition * 2f * PI.toFloat() +
-                                    phase * 1f
-                        ) * (
-                                height * 0.075f +
-                                        localLevel * height * 0.16f
-                                )
-                    } else {
-                        0f
-                    }
-
-                    val signalY = centerY + wave
+                    val x = (column + 1) * gapX
+                    val position = column.toFloat() / (columns - 1)
+                    val energy = bandAt(position)
+                    val lit = (energy * rows * 1.65f).toInt().coerceIn(0, rows)
 
                     for (row in 0 until rows) {
-                        val y = spacingY * (row + 1)
-
-                        val distance =
-                            abs(y - signalY) / height
-
-                        val signal =
-                            (1f - distance * 3.2f)
-                                .coerceIn(0f, 1f)
-
-                        val pulse = if (animationEnabled) {
-                            (sin(
-                                column * 0.31f - phase * 2f
-                            ) + 1f) * 0.5f
-                        } else {
-                            0.35f
-                        }
-
-                        val response = (
-                                signal *
-                                        (0.28f + localLevel * 0.85f) *
-                                        (0.72f + pulse * 0.28f)
-                                ).coerceIn(0f, 1f)
-
-                        val radius = 1.15f + response * 2.15f
-                        val alpha = 0.16f + response * 0.82f
-
-                        val isAccent =
-                            signal > 0.48f && column % 7 == 0
+                        val fromBottom = rows - row
+                        val active = fromBottom <= lit
+                        val radius = if (active) 2.15f + energy * 1.15f else 1.25f
+                        val alpha = if (active) 0.42f + energy * 0.55f else 0.075f
 
                         drawCircle(
-                            color = if (isAccent) {
+                            color = if (active && column % 7 == 0)
                                 Accent.copy(alpha = alpha)
-                            } else {
-                                VisualizerWhite.copy(alpha = alpha)
-                            },
+                            else VisualizerWhite.copy(alpha = alpha),
                             radius = radius,
-                            center = Offset(
-                                spacingX * (column + 1),
-                                y
-                            )
+                            center = Offset(x, (row + 1) * gapY)
                         )
                     }
                 }
-
-                drawLine(
-                    color = VisualizerWhite.copy(alpha = 0.055f),
-                    start = Offset(0f, centerY),
-                    end = Offset(width, centerY),
-                    strokeWidth = 1f
-                )
             }
 
-            // LAYERED WAVEFORM
             VisualizerMode.WAVE -> {
+                val path = Path()
+                val points = 96
 
-                fun drawSignal(
-                    amplitude: Float,
-                    frequency: Float,
-                    phaseShift: Float,
-                    color: Color,
-                    strokeWidth: Float,
-                    alpha: Float
-                ) {
-                    val path = Path()
-                    val points = 84
+                for (i in 0..points) {
+                    val xPosition = i.toFloat() / points
+                    val energy = bandAt(xPosition)
+                    val envelope = kotlin.math.sin(xPosition * PI).toFloat()
+                    val y = cy - energy * h * 0.43f * envelope
 
-                    for (i in 0..points) {
-                        val xPosition = i.toFloat() / points
-                        val x = xPosition * width
-
-                        val envelope =
-                            sin(xPosition * PI).toFloat()
-                                .coerceAtLeast(0f)
-
-                        val level = frequencyAt(xPosition)
-
-                        val organic = sin(
-                            xPosition * frequency * 2f *
-                                    PI.toFloat() +
-                                    phase * 1f +
-                                    phaseShift
-                        )
-
-                        val secondary = sin(
-                            xPosition * 4f * PI.toFloat() -
-                                    phase * 2f +
-                                    phaseShift
-                        ) * 0.22f
-
-                        val y = centerY +
-                                (organic + secondary) *
-                                (amplitude + level * amplitude * 1.7f + energy * amplitude * 0.75f) *
-                                envelope
-
-                        if (i == 0) {
-                            path.moveTo(x, y)
-                        } else {
-                            path.lineTo(x, y)
-                        }
-                    }
-
-                    drawPath(
-                        path = path,
-                        color = color.copy(alpha = alpha * 0.16f),
-                        style = Stroke(
-                            width = strokeWidth * 3.8f,
-                            cap = StrokeCap.Round
-                        )
-                    )
-
-                    drawPath(
-                        path = path,
-                        color = color.copy(alpha = alpha),
-                        style = Stroke(
-                            width = strokeWidth,
-                            cap = StrokeCap.Round
-                        )
-                    )
+                    if (i == 0) path.moveTo(xPosition * w, y)
+                    else path.lineTo(xPosition * w, y)
                 }
 
-                drawSignal(
-                    5f,
-                    1.6f,
-                    0f,
-                    Accent,
-                    1.8f,
-                    0.34f
-                )
+                val lower = Path()
+                for (i in 0..points) {
+                    val xPosition = i.toFloat() / points
+                    val energy = bandAt(xPosition)
+                    val envelope = kotlin.math.sin(xPosition * PI).toFloat()
+                    val y = cy + energy * h * 0.43f * envelope
 
-                drawSignal(
-                    8f,
-                    2.2f,
-                    1.8f,
-                    VisualizerWhite,
-                    2.1f,
-                    0.72f
-                )
+                    if (i == 0) lower.moveTo(xPosition * w, y)
+                    else lower.lineTo(xPosition * w, y)
+                }
 
-                drawSignal(
-                    3f,
-                    3.1f,
-                    3.4f,
-                    Accent,
-                    1.2f,
-                    0.62f
+                drawPath(
+                    path,
+                    Accent.copy(alpha = 0.12f),
+                    style = Stroke(width = 8f, cap = StrokeCap.Round)
+                )
+                drawPath(
+                    path,
+                    Accent.copy(alpha = 0.92f),
+                    style = Stroke(width = 2.2f, cap = StrokeCap.Round)
+                )
+                drawPath(
+                    lower,
+                    VisualizerWhite.copy(alpha = 0.72f),
+                    style = Stroke(width = 1.5f, cap = StrokeCap.Round)
                 )
             }
 
-            // FREQUENCY SPECTRUM
             VisualizerMode.SPECTRUM -> {
-                val bars = 42
-                val gap = 3.2f
-
-                val barWidth =
-                    (width - gap * (bars - 1)) / bars
+                val bars = 48
+                val gap = 3f
+                val barWidth = (w - gap * (bars - 1)) / bars
 
                 for (i in 0 until bars) {
-                    val position = i.toFloat() / (bars - 1)
-                    val band = (frequencyAt(position) + energy * 0.28f).coerceIn(0f, 1.5f)
-
-                    val contour =
-                        0.24f +
-                                sin(position * PI).toFloat() * 0.76f
-
-                    val motion = if (animationEnabled) {
-                        0.72f +
-                                (sin(i * 0.42f + phase * 2f) + 1f) *
-                                0.18f
-                    } else {
-                        0.62f
-                    }
-
-                    val level = (
-                            4f +
-                                    contour *
-                                    (5f + band * height * 0.43f) *
-                                    motion
-                            ).coerceIn(4f, height * 0.46f)
+                    val energy = values[i]
+                    val barHeight = energy * h * 0.82f
+                    if (barHeight < 0.8f) continue
 
                     val x = i * (barWidth + gap)
-
-                    val barColor = if (
-                        i % 9 == 4 || band > 0.82f
-                    ) {
-                        Accent
-                    } else {
-                        VisualizerWhite
-                    }
+                    val color = if (i % 8 == 0) Accent else VisualizerWhite
 
                     drawRoundRect(
-                        color = barColor.copy(alpha = 0.10f),
-                        topLeft = Offset(
-                            x - 1f,
-                            centerY - level - 3f
-                        ),
+                        color = color.copy(alpha = 0.12f),
+                        topLeft = Offset(x - 1f, cy - barHeight * 0.5f - 2f),
                         size = androidx.compose.ui.geometry.Size(
-                            barWidth + 2f,
-                            level * 2f + 6f
+                            barWidth + 2f, barHeight + 4f
                         ),
-                        cornerRadius =
-                            androidx.compose.ui.geometry.CornerRadius(5f)
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(4f)
                     )
 
                     drawRoundRect(
-                        color = barColor.copy(
-                            alpha = if (barColor == Accent) {
-                                0.95f
-                            } else {
-                                0.76f
-                            }
-                        ),
-                        topLeft = Offset(
-                            x,
-                            centerY - level
-                        ),
+                        color = color.copy(alpha = 0.88f),
+                        topLeft = Offset(x, cy - barHeight * 0.5f),
                         size = androidx.compose.ui.geometry.Size(
-                            barWidth,
-                            level * 2f
+                            barWidth, barHeight
                         ),
-                        cornerRadius =
-                            androidx.compose.ui.geometry.CornerRadius(4f)
-                    )
-
-                    drawRoundRect(
-                        color = barColor.copy(alpha = 0.9f),
-                        topLeft = Offset(
-                            x,
-                            centerY - level - 2f
-                        ),
-                        size = androidx.compose.ui.geometry.Size(
-                            barWidth,
-                            2f
-                        ),
-                        cornerRadius =
-                            androidx.compose.ui.geometry.CornerRadius(1f)
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(3f)
                     )
                 }
             }
 
-            // CIRCULAR AUDIO VISUALIZER
             VisualizerMode.CIRCULAR -> {
-                val radius = minOf(width, height) * 0.235f
+                val radius = minOf(w, h) * 0.235f
                 val rays = 72
-
-                val pulse = if (animationEnabled) {
-                    ((sin(phase * 2f) + 1f) * 0.5f * 0.35f + energy.coerceIn(0f, 1f) * 0.65f)
-                } else {
-                    0f
-                }
-
-                drawCircle(
-                    color = Accent.copy(
-                        alpha = 0.10f + pulse * 0.08f
-                    ),
-                    radius = radius * (1.28f + pulse * 0.035f),
-                    center = Offset(centerX, centerY),
-                    style = Stroke(width = 1.2f)
-                )
 
                 drawCircle(
                     color = VisualizerWhite.copy(alpha = 0.12f),
-                    radius = radius * 0.72f,
-                    center = Offset(centerX, centerY),
+                    radius = radius,
+                    center = Offset(cx, cy),
                     style = Stroke(width = 1f)
                 )
 
                 drawCircle(
-                    color = Accent.copy(
-                        alpha = 0.07f + pulse * 0.08f
-                    ),
-                    radius = radius * (0.42f + pulse * 0.025f),
-                    center = Offset(centerX, centerY)
+                    color = Accent.copy(alpha = 0.08f),
+                    radius = radius * 0.72f,
+                    center = Offset(cx, cy),
+                    style = Stroke(width = 1f)
                 )
 
                 for (i in 0 until rays) {
-                    val angle =
-                        i.toFloat() / rays * 2f *
-                                PI.toFloat() -
-                                PI.toFloat() / 2f
-
                     val position = i.toFloat() / rays
-                    val band = (frequencyAt(position) + energy * 0.28f).coerceIn(0f, 1.5f)
+                    val energy = bandAt(position)
+                    val angle = position * 2f * PI.toFloat() - PI.toFloat() / 2f
+                    val length = energy * minOf(w, h) * 0.19f
 
-                    val wave = if (animationEnabled) {
-                        (sin(angle * 3f + phase * 2f) + 1f) * 0.5f
-                    } else {
-                        0.25f
-                    }
-
-                    val length =
-                        3f + band * (8f + wave * 22f) +
-                                wave * 2.5f
-
-                    val startRadius = radius
-                    val endRadius = radius + length
+                    if (length < 0.8f) continue
 
                     val start = Offset(
-                        centerX + cos(angle) * startRadius,
-                        centerY + sin(angle) * startRadius
+                        cx + kotlin.math.cos(angle) * radius,
+                        cy + kotlin.math.sin(angle) * radius
                     )
-
                     val end = Offset(
-                        centerX + cos(angle) * endRadius,
-                        centerY + sin(angle) * endRadius
+                        cx + kotlin.math.cos(angle) * (radius + length),
+                        cy + kotlin.math.sin(angle) * (radius + length)
                     )
 
-                    val rayColor = if (
-                        i % 12 == 0 || band > 0.88f
-                    ) {
-                        Accent
-                    } else {
-                        VisualizerWhite
-                    }
+                    val color = if (i % 9 == 0) Accent else VisualizerWhite
 
                     drawLine(
-                        color = rayColor.copy(
-                            alpha = 0.48f + band.coerceIn(0f, 0.45f)
-                        ),
+                        color = color.copy(alpha = 0.45f + energy * 0.5f),
                         start = start,
                         end = end,
-                        strokeWidth = if (i % 3 == 0) 2.4f else 1.7f,
+                        strokeWidth = if (i % 3 == 0) 2.5f else 1.7f,
                         cap = StrokeCap.Round
                     )
                 }
 
                 drawCircle(
-                    color = VisualizerWhite.copy(alpha = 0.9f),
-                    radius = 2.8f + pulse * 1.2f,
-                    center = Offset(centerX, centerY)
+                    color = VisualizerWhite.copy(alpha = 0.85f),
+                    radius = 2.5f,
+                    center = Offset(cx, cy)
                 )
             }
         }
