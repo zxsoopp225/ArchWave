@@ -1201,7 +1201,8 @@ fun AudioWave(
         val count = values.size
 
         fun bandAt(position: Float): Float {
-            val index = position.coerceIn(0f, 1f) * (count - 1)
+            val centeredPosition = kotlin.math.abs(position.coerceIn(0f, 1f) * 2f - 1f)
+            val index = centeredPosition * (count - 1)
             val low = index.toInt()
             val high = minOf(low + 1, count - 1)
             val fraction = index - low
@@ -1245,8 +1246,7 @@ fun AudioWave(
                 for (i in 0..points) {
                     val xPosition = i.toFloat() / points
                     val energy = bandAt(xPosition)
-                    val envelope = kotlin.math.sin(xPosition * PI).toFloat()
-                    val y = cy - energy * h * 0.43f * envelope
+                    val y = cy - energy * h * 0.43f
 
                     if (i == 0) path.moveTo(xPosition * w, y)
                     else path.lineTo(xPosition * w, y)
@@ -1256,8 +1256,7 @@ fun AudioWave(
                 for (i in 0..points) {
                     val xPosition = i.toFloat() / points
                     val energy = bandAt(xPosition)
-                    val envelope = kotlin.math.sin(xPosition * PI).toFloat()
-                    val y = cy + energy * h * 0.43f * envelope
+                    val y = cy + energy * h * 0.43f
 
                     if (i == 0) lower.moveTo(xPosition * w, y)
                     else lower.lineTo(xPosition * w, y)
@@ -1286,7 +1285,7 @@ fun AudioWave(
                 val barWidth = (w - gap * (bars - 1)) / bars
 
                 for (i in 0 until bars) {
-                    val energy = values[i]
+                    val energy = bandAt(i.toFloat() / (bars - 1))
                     val barHeight = energy * h * 0.82f
                     if (barHeight < 0.8f) continue
 
@@ -1358,6 +1357,13 @@ fun AudioWave(
                         cap = StrokeCap.Round
                     )
                 }
+
+                drawCircle(
+                    color = Accent.copy(alpha = 0.12f + bass.coerceIn(0f, 1f) * 0.48f),
+                    radius = 7f + bass.coerceIn(0f, 1f) * 20f,
+                    center = Offset(cx, cy),
+                    style = Stroke(width = 2.5f)
+                )
 
                 drawCircle(
                     color = VisualizerWhite.copy(alpha = 0.85f),
