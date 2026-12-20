@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -392,7 +393,7 @@ private fun NavigationBar(
         ) {
             NavItem(
                 "HOME",
-                "⌂",
+                NavIcon.HOME,
                 selectedTab == "HOME",
                 white,
                 gray,
@@ -403,7 +404,7 @@ private fun NavigationBar(
 
             NavItem(
                 "DEVICES",
-                "▣",
+                NavIcon.DEVICES,
                 selectedTab == "DEVICES",
                 white,
                 gray,
@@ -414,7 +415,7 @@ private fun NavigationBar(
 
             NavItem(
                 "SETTINGS",
-                "⚙",
+                NavIcon.SETTINGS,
                 selectedTab == "SETTINGS",
                 white,
                 gray,
@@ -1384,32 +1385,180 @@ fun AudioWave(
     }
 }
 
+enum class NavIcon {
+    HOME, DEVICES, SETTINGS
+}
+
 @Composable
 fun NavItem(
     label: String,
-    icon: String,
+    icon: NavIcon,
     selected: Boolean,
     white: Color,
     gray: Color,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    val iconScale by animateFloatAsState(
+        targetValue = if (selected) 1.2f else 1f,
+        animationSpec = spring(
+            dampingRatio = 0.58f,
+            stiffness = 300f
+        ),
+        label = "nav_scale"
+    )
+
+    val glow by animateFloatAsState(
+        targetValue = if (selected) 0.20f else 0f,
+        animationSpec = tween(320),
+        label = "nav_glow"
+    )
+
+    val lift by animateFloatAsState(
+        targetValue = if (selected) 1.8f else 0f,
+        animationSpec = spring(
+            dampingRatio = 0.55f,
+            stiffness = 260f
+        ),
+        label = "nav_lift"
+    )
+
+    val rotation by animateFloatAsState(
+        targetValue = if (selected && icon == NavIcon.SETTINGS) 90f else 0f,
+        animationSpec = spring(
+            dampingRatio = 0.7f,
+            stiffness = 180f
+        ),
+        label = "nav_rotation"
+    )
+
+    val spread by animateFloatAsState(
+        targetValue = if (selected && icon == NavIcon.DEVICES) 1.5f else 0f,
+        animationSpec = spring(
+            dampingRatio = 0.65f,
+            stiffness = 240f
+        ),
+        label = "nav_devices"
+    )
+
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(17.dp))
             .clickable(onClick = onClick)
-            .padding(
-                vertical = 9.dp,
-                horizontal = 3.dp
-            ),
+            .padding(vertical = 9.dp, horizontal = 3.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(
-            icon,
-            color = if (selected) Accent else gray,
-            fontSize = 19.sp,
-            fontWeight = FontWeight.Bold
-        )
+        Canvas(Modifier.size(27.dp)) {
+            val sx = size.width / 24f
+            val sy = size.height / 24f
+            val color = if (selected) Accent else gray
+            val stroke = 1.7f
+            val center = this.center
+
+            if (glow > 0f) {
+                drawCircle(
+                    color = Accent.copy(alpha = glow),
+                    radius = 11f * sx,
+                    center = center
+                )
+            }
+
+            withTransform({
+                rotate(rotation, pivot = center)
+                scale(iconScale, iconScale, pivot = center)
+                translate(top = -lift * sy)
+            }) {
+                fun point(x: Float, y: Float) =
+                    Offset(x * sx, y * sy)
+
+                when (icon) {
+                    NavIcon.HOME -> {
+                        val path = Path().apply {
+                            moveTo(3f * sx, 10f * sy)
+                            lineTo(12f * sx, 3f * sy)
+                            lineTo(21f * sx, 10f * sy)
+                            lineTo(21f * sx, 21f * sy)
+                            lineTo(14.5f * sx, 21f * sy)
+                            lineTo(14.5f * sx, 14f * sy)
+                            lineTo(9.5f * sx, 14f * sy)
+                            lineTo(9.5f * sx, 21f * sy)
+                            lineTo(3f * sx, 21f * sy)
+                            close()
+                        }
+                        drawPath(
+                            path = path,
+                            color = color,
+                            style = Stroke(
+                                width = stroke * sx,
+                                cap = StrokeCap.Round
+                            )
+                        )
+                    }
+
+                    NavIcon.DEVICES -> {
+                        drawRoundRect(
+                            color = color,
+                            topLeft = point(3f - spread, 4f),
+                            size = androidx.compose.ui.geometry.Size(
+                                11f * sx, 16f * sy
+                            ),
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(2f * sx),
+                            style = Stroke(width = stroke * sx)
+                        )
+                        drawLine(
+                            color,
+                            point(6.5f - spread, 17f),
+                            point(10.5f - spread, 17f),
+                            stroke * sx
+                        )
+                        drawRoundRect(
+                            color = color,
+                            topLeft = point(15f + spread, 8f),
+                            size = androidx.compose.ui.geometry.Size(
+                                7f * sx, 12f * sy
+                            ),
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(1.5f * sx),
+                            style = Stroke(width = stroke * sx)
+                        )
+                        drawLine(
+                            color,
+                            point(17f + spread, 17f),
+                            point(20f + spread, 17f),
+                            stroke * sx
+                        )
+                    }
+
+                    NavIcon.SETTINGS -> {
+                        drawCircle(
+                            color = color,
+                            radius = 8f * sx,
+                            style = Stroke(width = stroke * sx)
+                        )
+                        drawCircle(
+                            color = color,
+                            radius = 3f * sx,
+                            style = Stroke(width = stroke * sx)
+                        )
+                        for (i in 0 until 8) {
+                            val angle = i * (PI.toFloat() / 4f)
+                            drawLine(
+                                color = color,
+                                start = point(
+                                    12f + cos(angle) * 9f,
+                                    12f + sin(angle) * 9f
+                                ),
+                                end = point(
+                                    12f + cos(angle) * 11f,
+                                    12f + sin(angle) * 11f
+                                ),
+                                strokeWidth = stroke * sx,
+                                cap = StrokeCap.Round
+                            )
+                        }
+                    }
+                }
+            }
+        }
 
         Spacer(Modifier.height(3.dp))
 
@@ -1417,12 +1566,9 @@ fun NavItem(
             label,
             color = if (selected) white else gray,
             fontSize = 9.sp,
-            fontWeight = if (selected) {
-                FontWeight.Bold
-            } else {
-                FontWeight.Medium
-            },
-            letterSpacing = 1.sp
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            letterSpacing = if (selected) 1.2.sp else 1.sp
         )
     }
 }
+

@@ -2,6 +2,7 @@ package com.archwave.app
 
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlin.math.pow
 
 object AudioLevelState {
     const val BAND_COUNT = 48
@@ -23,14 +24,33 @@ object AudioLevelState {
 
     private val smoothed = FloatArray(BAND_COUNT)
 
+    private const val NOISE_GATE = 0.012f
+    private const val INPUT_GAIN = 1.18f
+    private const val CURVE = 0.82f
+    private const val ATTACK = 0.72f
+    private const val RELEASE = 0.19f
+
     @Synchronized
     fun update(rawSpectrum: FloatArray) {
         if (rawSpectrum.size != BAND_COUNT) return
 
         for (i in 0 until BAND_COUNT) {
-            val target = rawSpectrum[i].coerceIn(0f, 1f)
-            val factor = if (target > smoothed[i]) 0.62f else 0.24f
+            val input = rawSpectrum[i].coerceIn(0f, 1f)
+
+            val target = if (input < NOISE_GATE) {
+                0f
+            } else {
+                (((input - NOISE_GATE) / (1f - NOISE_GATE)) *
+                    INPUT_GAIN).coerceIn(0f, 1f).pow(CURVE)
+            }
+
+            val factor = if (target > smoothed[i]) ATTACK else RELEASE
+
             smoothed[i] += (target - smoothed[i]) * factor
+
+            if (smoothed[i] < 0.002f) {
+                smoothed[i] = 0f
+            }
         }
 
         val snapshot = smoothed.copyOf()
