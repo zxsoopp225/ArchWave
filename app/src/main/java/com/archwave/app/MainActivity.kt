@@ -358,7 +358,7 @@ private fun NavigationBar(
             )
             .clip(RoundedCornerShape(22.dp))
             .background(card)
-            .padding(6.dp)
+            .padding(start = 6.dp, top = 6.dp, end = 6.dp, bottom = 9.dp)
     ) {
         val itemWidth = (maxWidth - 8.dp) / 3
 
@@ -379,9 +379,9 @@ private fun NavigationBar(
 
         Box(
             modifier = Modifier
-                .offset(x = indicatorOffset)
+                .offset(x = indicatorOffset, y = 1.dp)
                 .width(itemWidth)
-                .height(56.dp)
+                .height(54.dp)
                 .clip(RoundedCornerShape(17.dp))
                 .background(Accent.copy(alpha = 0.13f))
         )
